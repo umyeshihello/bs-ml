@@ -4,6 +4,10 @@ Static GitHub Pages app. No backend, telemetry or runtime CDN. Serve this folder
 
 Choose a local recording you have permission to use. Generate map, then Download ZIP. Extract into a new CustomLevels subfolder. Inspect before playing: AI challenge patterns can be impractical; no alternation rules. One Standard difficulty, no lights or obstacles. Exact simultaneous cell overlaps are prohibited.
 
+## Model choice
+
+606K remains the default. 702K hybrid adds a learned 95,500-parameter timing correction using local dilated blocks and four-head attention over 5.12-second windows. The original backbone and placement head remain frozen. Trained on 1,610 charts; the first epoch was selected to keep default density near the previous model. Try Target NPS for direct density control. Only three songs were available for validation, so results may vary.
+
 ## Controls
 
 Higher threshold = fewer blocks. 0.2 is the lighter preset, 0.055 the original CLI default. Nonzero target NPS selects the strongest available peaks instead; doubles count twice, so the result is approximate and capped by available peaks. Increasing peak gap spaces notes further apart. Increasing left/right/joint calibration weights suppresses that probability. Double bias 0 disables doubles. Beat snap defaults to Off (BPM only labels beats). Select a fraction of one beat to snap to a fixed grid, e.g. 1/4 at 120 BPM gives 125 ms spacing. Shift notes offsets the grid after snapping. Stronger peaks win conflicts, so coarser grids can reduce density. Lead-in and tail trim note events, not audio. Preview is bounded by duration. Temperature controls randomness, not density. Seed affects single-hand selection, cuts and placement. RL strength 0 skips the learned placement adjustment, not the overlap check.

@@ -25,7 +25,7 @@ const groups = {
     ["joint", "Joint weight", 7, 0.001],
   ],
   "Model & placement": [
-    ["model", "Model", ["606K refined", "199K base"]],
+    ["model", "Model", ["606K refined", "702K hybrid", "199K base"]],
     ["strength", "Refiner strength", 1, 0, 5],
     ["phases", "Pack phases", ["4", "2", "1"]],
     ["seed", "Seed", 42, 0, 4294967295, 1],
@@ -95,7 +95,7 @@ for (const [title, items] of Object.entries(groups)) {
       "<small>Beat snap uses fractions of a beat. Shift notes moves the grid.</small>",
     );
 }
-const worker = new Worker("worker.js?v=snap1");
+const worker = new Worker("worker.js?v=hybrid1");
 let runNumber = 0;
 let ready = false,
   meta,

@@ -3,7 +3,7 @@ import { encoder as Encoder } from "vorbis-encoder-js";
 importScripts("ort.wasm.min.js");
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = new URL(".", location.href).href;
-let base, refine, head, policy;
+let base, refine, hybrid, head, policy;
 const fail = (e) => postMessage({ error: e.message || String(e) }),
   status = (status) => postMessage({ status }),
   F = (n) => new Float32Array(n),
@@ -17,6 +17,7 @@ const fail = (e) => postMessage({ error: e.message || String(e) }),
     });
   base = await load("base");
   refine = await load("refine");
+  hybrid = await load("hybrid");
   head = await load("head");
   policy = await (await fetch("policy.json")).json();
   postMessage({ ready: true });
@@ -164,9 +165,9 @@ async function infer(x, m) {
     status(`Finding notes… ${i + 1}/${count}`);
     await pass(base, x, (i * 8) / count);
   }
-  if (m.model.startsWith("606")) {
+  if (!m.model.startsWith("199")) {
     status("Refining timing…");
-    await pass(refine, rhythm(x, p), 0);
+    await pass(m.model.startsWith("702") ? hybrid : refine, rhythm(x, p), 0);
   }
   return { p, latent };
 }

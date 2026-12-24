@@ -27,7 +27,7 @@ const explanations = {
   joint:
     "Higher values weaken the prediction that both hands should hit together. This can reduce doubles but also let more single hits through.",
   model:
-    "606K adds a second timing pass that looks for repeating rhythms. 199K skips it and runs faster. The same threshold can produce very different densities.",
+    "702K adds local timing filters and attention across the surrounding rhythm. It can place more notes. 606K is the previous default. 199K skips refinement and runs faster.",
   strength:
     "How much the second timing pass changes the base predictions. 0 uses base timing, 1 applies the full correction. Above 1 exaggerates it. No effect on the base model.",
   phases:
