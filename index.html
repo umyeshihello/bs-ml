@@ -95,6 +95,186 @@
     a[hidden] {
       display: none;
     }
+    :root {
+      color-scheme: dark;
+      accent-color: #76dec0;
+    }
+    body {
+      background: #121516;
+      color: #e6ebea;
+    }
+    p,
+    small,
+    output {
+      color: #a5b4b2;
+    }
+    input,
+    select,
+    button,
+    a {
+      background: #202627;
+      border-color: #394343;
+      color: #f2f6f5;
+    }
+    input:focus-visible,
+    select:focus-visible,
+    button:focus-visible,
+    a:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid #78dfbd;
+      outline-offset: 1px;
+    }
+    details {
+      border-color: #394343;
+      min-width: 0;
+    }
+    #go,
+    a {
+      background: #80e1c2;
+      color: #10211e;
+      font-weight: bold;
+      text-decoration: none;
+    }
+    button:hover,
+    a:hover {
+      filter: brightness(1.13);
+    }
+    summary {
+      color: #99e5cc;
+      font-weight: bold;
+    }
+    @media (min-width: 1000px) {
+      body {
+        max-width: 1480px;
+        margin: 0 auto;
+        padding: clamp(12px, 2vh, 30px) 2.5vw;
+        font-size: clamp(14px, 1.55vh, 16px);
+        line-height: 1.2;
+      }
+      h1 {
+        display: inline-block;
+        font-size: 21px;
+        margin: 0 18px 0 0;
+      }
+      body > p {
+        display: inline;
+        margin: 0;
+      }
+      form,
+      #settings {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 2.6vw;
+        align-items: start;
+      }
+      form {
+        margin-top: 12px;
+        align-items: center;
+      }
+      form > small {
+        display: none;
+      }
+      label.file {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0;
+        min-width: 0;
+      }
+      #settings {
+        display: contents;
+      }
+      #settings > label {
+        grid-column: 2;
+        grid-row: 1;
+        margin: 0;
+      }
+      #settings > p {
+        margin: 0;
+        grid-column: 3;
+        grid-row: 1;
+      }
+      details {
+        margin-top: 10px;
+        align-self: start;
+      }
+      details:nth-of-type(1) {
+        grid-area: 2/1/4/2;
+      }
+      details:nth-of-type(2) {
+        grid-area: 2/2/3/3;
+      }
+      details:nth-of-type(3) {
+        grid-area: 2/3/4/4;
+      }
+      details:nth-of-type(4) {
+        grid-area: 3/2/4/3;
+        margin-top: 5px;
+      }
+      label {
+        grid-template-columns: 51% 49%;
+        margin: clamp(3px, 0.62vh, 8px) 0;
+        color: #ccd5d4;
+      }
+      input,
+      select,
+      input[type="file"] {
+        padding: 2px 7px;
+        height: clamp(26px, 3.88vh, 39px);
+        min-height: 0;
+        margin: 0;
+        width: 100%;
+      }
+      input[type="file"] {
+        padding: 2px;
+        font-size: 13px;
+      }
+      summary {
+        padding: 6px 0 3px;
+        font-size: 15px;
+      }
+      small {
+        font-size: 13px;
+        display: block;
+        margin-top: 6px;
+        line-height: 1.35;
+      }
+      footer {
+        grid-column: 1/-1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-top: 1px solid #394343;
+        margin: 9px 0 0;
+        padding-top: 10px;
+      }
+      button,
+      a {
+        min-height: 36px;
+        padding: 8px 15px;
+      }
+      output {
+        margin: 0 0 0 auto;
+      }
+      #save {
+        white-space: nowrap;
+      }
+    }
+    @media (max-width: 999px) {
+      footer {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      output {
+        flex-basis: 100%;
+        margin: 4px 0;
+      }
+      output:empty {
+        display: none;
+      }
+    }
   </style>
   <h1>Beat Saber mapper</h1>
   <p>Runs in your browser. Nothing gets uploaded.</p>
@@ -110,9 +290,27 @@
     <footer>
       <button id="go" disabled>Generate map</button>
       <button type="reset">Reset</button>
+
+      <output>Loading local model…</output><a hidden id="save">Download ZIP</a>
     </footer>
   </form>
-  <output>Loading local model…</output
-  ><a hidden id="save">Download ZIP</a>
   <script src="app.js"></script>
+  <script>
+    const wide = matchMedia("(min-width:1000px)");
+    function arrange() {
+      document
+        .querySelectorAll("details")
+        .forEach((section) => (section.open = wide.matches));
+    }
+    arrange();
+    wide.addEventListener("change", arrange);
+    document.querySelector("form").addEventListener(
+      "invalid",
+      (e) => {
+        let d = e.target.closest("details");
+        if (d) d.open = true;
+      },
+      true,
+    );
+  </script>
 </html>
