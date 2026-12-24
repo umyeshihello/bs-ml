@@ -336,6 +336,41 @@
     #reopen[hidden] {
       display: none;
     }
+    #stage.expanded {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 10px;
+      background: #121516;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+    #stage.expanded canvas {
+      flex: 1 1 0;
+      height: 0;
+      min-height: 80px;
+      max-height: none;
+      aspect-ratio: auto;
+    }
+    #stage.expanded audio {
+      flex-shrink: 0;
+    }
+    #stage.expanded small {
+      overflow-wrap: anywhere;
+    }
+    @media (max-height: 500px) {
+      #stage.expanded small {
+        display: none;
+      }
+      #stage.expanded header {
+        gap: 4px;
+      }
+      #stage.expanded strong {
+        display: none;
+      }
+    }
   </style>
   <h1>Beat Saber mapper</h1>
   <p>Runs in your browser. Nothing gets uploaded.</p>
@@ -358,12 +393,50 @@
     </footer>
   </form>
   <dialog aria-label="Map preview">
-    <header>
-      <strong>ChroViewer</strong><a download>Download ZIP</a
-      ><button id="closeView">Close</button>
-    </header>
-    <canvas></canvas><audio controls></audio><small></small>
+    <div id="stage">
+      <header>
+        <strong>ChroViewer</strong><a download>Download ZIP</a
+        ><button id="expand" type="button">Fullscreen</button
+        ><button id="closeView">Close</button>
+      </header>
+      <canvas></canvas><audio controls></audio><small></small>
+    </div>
   </dialog>
+  <script>
+    (() => {
+      const stage = document.querySelector("#stage"),
+        dialog = stage.closest("dialog"),
+        button = document.querySelector("#expand");
+      function update(on) {
+        stage.classList.toggle("expanded", on);
+        button.textContent = on ? "Exit fullscreen" : "Fullscreen";
+      }
+      function exit() {
+        if (document.fullscreenElement === stage)
+          document.exitFullscreen().catch(() => {});
+        update(false);
+      }
+      button.onclick = async () => {
+        if (stage.classList.contains("expanded")) return exit();
+        try {
+          await stage.requestFullscreen();
+          if (!dialog.open) exit();
+        } catch {
+          if (dialog.open) update(true);
+        }
+      };
+      document.addEventListener("fullscreenchange", () =>
+        update(document.fullscreenElement === stage),
+      );
+      dialog.addEventListener("cancel", (e) => {
+        if (stage.classList.contains("expanded")) {
+          e.preventDefault();
+          exit();
+        }
+      });
+      dialog.addEventListener("close", exit);
+    })();
+  </script>
   <script src="viewer.js"></script>
   <script src="app.js"></script>
   <script src="help.js"></script>
