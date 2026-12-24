@@ -9,6 +9,7 @@ const groups = {
   "": [["threshold", "Note threshold", 0.2, 0, 1]],
   "Timing & density": [
     ["bpm", "BPM (0 = auto)", 0, 0, 1000],
+    ["grid", "Beat snap", ["Off", "1/1", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/24", "1/32", "1/48", "1/64"]],
     ["low", "Auto BPM min", 90, 30, 400],
     ["high", "Auto BPM max", 230.9, 30, 400],
     ["harmonics", "Tempo multiples", 16, 1, 32, 1],
@@ -91,10 +92,10 @@ for (const [title, items] of Object.entries(groups)) {
   if (title.startsWith("Timing"))
     box.insertAdjacentHTML(
       "beforeend",
-      "<small>BPM changes beat labels only. Positive shifts move notes later. Timing resolution: 5 ms.</small>",
+      "<small>Beat snap uses fractions of a beat. Shift notes moves the grid.</small>",
     );
 }
-const worker = new Worker("worker.js");
+const worker = new Worker("worker.js?v=snap1");
 let runNumber = 0;
 let ready = false,
   meta,

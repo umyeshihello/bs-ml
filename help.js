@@ -3,13 +3,14 @@ const explanations = {
     "Choose the recording to map. It stays on this device. The ZIP includes a Vorbis copy, not the original file.",
   threshold:
     "Raise this to skip weaker hits and get fewer notes. Try 0.25 if 0.20 feels crowded. Ignored when Target NPS is above zero.",
-  bpm: "0 estimates tempo. Enter a known BPM for accurate editor beat labels. It won’t move notes in seconds or fix late hits. Use Shift notes for that.",
+  grid: "Off keeps the model’s timing. 1/4 snaps hits to quarter-beat steps (125 ms at 120 BPM). 1/3 and 1/6 give triplets. The strongest hit wins each slot, so coarse grids can lower NPS.",
+  bpm: "0 estimates tempo. Beat snap uses this BPM to space the grid. Enter the exact tempo to avoid drift. With snapping off, BPM only changes editor beat labels.",
   low: "Lowest tempo the automatic detector considers. Raise it if a 180 BPM song keeps coming back as 90. Ignored with manual BPM.",
   high: "Highest tempo the automatic detector considers. Lower it to rule out double-time guesses. Ignored with manual BPM.",
   harmonics:
     "How many beat intervals the tempo detector checks for repetition. Higher values favor a pulse that repeats over longer stretches. Only affects auto BPM.",
   offset:
-    "Moves every hit without moving the music. If blocks arrive late, try −20 ms. Positive values move them later. Hits outside the playable window are dropped.",
+    "Moves every hit after snapping, so this also offsets the grid. If blocks arrive late, try −20 ms. Positive values move them later. Hits outside the playable window are dropped.",
   start:
     "Seconds to leave clear at the beginning. Increase for more time to get ready. This removes early notes rather than delaying the song.",
   end: "Seconds to leave clear at the end. Increase to remove hits that land too close to the song ending.",

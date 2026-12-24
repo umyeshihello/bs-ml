@@ -210,7 +210,14 @@ function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function picks(p, dur, m) {
+function picks(p, dur, m, bpm) {
+  const division = m.grid && m.grid !== "Off" ? Number(m.grid.slice(2)) : 0;
+  const slot = i => Math.round(i * bpm * division / 12000);
+  const beat = i => division ? slot(i) / division + m.offset * bpm / 60000 : (i / 200 + m.offset / 1000) * bpm / 60;
+  // Process strongest peaks first. Keep one original event (single or double)
+  // per slot, retaining its original latent frame for the placement head.
+  const slots = new Set();
+  const spacing = Math.max(1, Math.ceil(m.gap * bpm * division / 60000 - 1e-10));
   let n = p.length / 3,
     score = F(n),
     weights = [m.left, m.right, m.joint];
@@ -253,6 +260,18 @@ function picks(p, dur, m) {
     blocked.fill(1, Math.max(0, i - gap + 1), i + gap);
     let time = i / 200 + m.offset / 1000;
     if (time < m.start || time >= dur - m.end) continue;
+    if (division) {
+      const tick = slot(i), snapped = tick * 60 / (division * bpm) + m.offset / 1000;
+      if (snapped < m.start || snapped >= dur - m.end) continue;
+      if (slots.size) {
+        let conflict = false;
+        for (let j = tick - spacing + 1; j < tick + spacing; j++) {
+          if (slots.has(j)) { conflict = true; break; }
+        }
+        if (conflict) continue;
+      }
+      slots.add(tick);
+    }
     let l = p[3 * i],
       r = p[3 * i + 1],
       b = p[3 * i + 2],
@@ -273,7 +292,7 @@ function picks(p, dur, m) {
         +(rand() >= sig((Math.log(l + 1e-20) - Math.log(r + 1e-20)) / m.hand)),
       ]);
   }
-  return { events, threshold };
+  return { events, threshold, beat };
 }
 function sample(a, t, u) {
   let top = Math.max(...a),
@@ -282,7 +301,7 @@ function sample(a, t, u) {
   let w = Array.from(a, (x) => (s += Math.exp((x - top) / t)));
   return w.findIndex((x) => x > u * s);
 }
-async function render(latent, events, bpm, m) {
+async function render(latent, events, beat, m) {
   let notes = [],
     prev = [108, 108],
     rand = rng(m.seed + 1),
@@ -312,7 +331,7 @@ async function render(latent, events, bpm, m) {
     last = i;
     let cut = sample(b, m.temp, rand());
     prev[h] = proposal * 9 + cut;
-    let time = +(((i / 200 + m.offset / 1000) * bpm) / 60).toFixed(8),
+    let time = +beat(i).toFixed(8),
       id = time + ":" + cell;
     if (seen.has(id) || cell < 0 || cut < 0 || !Number.isFinite(time))
       throw Error("Invalid placement");
@@ -334,12 +353,12 @@ self.onmessage = async ({ data: { mono, channels, m } }) => {
     let dur = channels[0].length / +m.rate,
       x = features(mono),
       { p, latent } = await infer(x, m),
-      { events, threshold } = picks(p, dur, m);
+      bpm = m.bpm || tempo(x, m),
+      { events, threshold, beat } = picks(p, dur, m, bpm);
     if (!events.length)
       throw Error("No notes found. Lower the threshold or shorten the gaps.");
     status("Placing blocks…");
-    let bpm = m.bpm || tempo(x, m),
-      notes = await render(latent, events, bpm, m);
+    let notes = await render(latent, events, beat, m);
     status("Encoding Vorbis…");
     let enc = new Encoder(+m.rate, channels.length, m.quality, {});
     for (let i = 0; i < channels[0].length; i += 4096)
