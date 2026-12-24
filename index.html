@@ -275,6 +275,67 @@
         display: none;
       }
     }
+    label {
+      cursor: help;
+    }
+    [role="tooltip"] {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9;
+      width: min(320px, calc(100vw - 16px));
+      padding: 10px 12px;
+      background: #303a3b;
+      border: 1px solid #69817c;
+      box-shadow: 0 4px 16px #0007;
+      color: #f6faf8;
+      font:
+        14px/1.45 Arial,
+        sans-serif;
+      border-radius: 5px;
+    }
+    dialog {
+      background: #121516;
+      color: #eee;
+      border: 1px solid #456;
+      border-radius: 6px;
+      width: min(980px, 96vw);
+      padding: 12px;
+    }
+    dialog::backdrop {
+      background: #000b;
+    }
+    dialog canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16/9;
+      max-height: 60vh;
+      background: #080914;
+    }
+    dialog audio {
+      width: 100%;
+      display: block;
+      margin-top: 8px;
+    }
+    dialog header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    dialog strong {
+      margin-right: auto;
+    }
+    dialog small {
+      display: block;
+      margin-top: 6px;
+    }
+    dialog [hidden] {
+      display: none;
+    }
+    #reopen[hidden] {
+      display: none;
+    }
   </style>
   <h1>Beat Saber mapper</h1>
   <p>Runs in your browser. Nothing gets uploaded.</p>
@@ -291,10 +352,21 @@
       <button id="go" disabled>Generate map</button>
       <button type="reset">Reset</button>
 
-      <output>Loading local model…</output><a hidden id="save">Download ZIP</a>
+      <output>Loading local model…</output
+      ><button id="reopen" type="button" hidden>Preview</button
+      ><a hidden id="save">Download ZIP</a>
     </footer>
   </form>
+  <dialog aria-label="Map preview">
+    <header>
+      <strong>ChroViewer</strong><a download>Download ZIP</a
+      ><button id="closeView">Close</button>
+    </header>
+    <canvas></canvas><audio controls></audio><small></small>
+  </dialog>
+  <script src="viewer.js"></script>
   <script src="app.js"></script>
+  <script src="help.js"></script>
   <script>
     const wide = matchMedia("(min-width:1000px)");
     function arrange() {

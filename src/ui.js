@@ -99,6 +99,7 @@ let ready = false,
   meta,
   art;
 function clear() {
+  window.clearPreview?.();
   if (save.href) URL.revokeObjectURL(save.href);
   save.hidden = true;
   save.removeAttribute("href");
@@ -191,6 +192,7 @@ worker.onmessage = ({ data: d }) => {
     save.hidden = false;
     out.textContent = `${notes.length} notes · ${(notes.length / dur).toFixed(2)} NPS · ${bpm} BPM · threshold ${threshold.toFixed(4)}`;
     busy(false);
+    window.previewMap?.(zip,save.download,save.href);
   } catch (e) {
     fail(e);
   }

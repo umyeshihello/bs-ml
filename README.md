@@ -11,3 +11,7 @@ Higher threshold = fewer blocks. 0.2 is the lighter preset, 0.055 the original C
 The 606K model includes the 199K backbone, pulse refiner and recurrent placement head exported from PyTorch to ONNX. Refiner strength blends probabilities (1 = full, 0 = base); the base model ignores it. Fixed training dimensions: 16 kHz mono, 256 sample FFT, 80 sample stride, 1024 frame windows. JS sampling and browser resampling differ from Python; seeds are repeatable within a browser, not interchangeable with NumPy. The 44.1/48 kHz Vorbis export uses the same timeline as analysis. Native decoding plus bundled audio-decode fallback. Codec support varies by file.
 
 Readable sources in src. To rebuild JS run `cd src && npm ci && npm run build`. ONNX weights and ORT runtime are already included. No songs or training data included.
+
+## Local preview
+
+Uses [ChroViewer](https://github.com/Umbranoxio/chroviewer/tree/412445d7a696cc183c44e07b27fbf17d0710c0dd) by Umbranoxio and contributors, derived from ChroMapper. [GPL v2](CHROVIEWER-LICENSE.txt) · [Corresponding source and notices](chroviewer-source.zip). Adapted Dec 24 2026: standalone local ZIP adapter, inline assets and browser media controls. The 3D note preview uses WebGL2, not the remote viewer or its stage, replay or social features. VR Headset by J-Toastie (CC BY 3.0), see included ATTRIBUTIONS.md. To rebuild, extract the archive to viewer-src alongside site/, install esbuild@0.28.2 in the parent folder, then in viewer-src run `pnpm install --ignore-scripts --frozen-lockfile` and `node build.mjs`. No warranty.
