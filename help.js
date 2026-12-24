@@ -29,7 +29,7 @@ const explanations = {
   model:
     "FlowMapper plans a full rhythm, supports stacks and ranks complete maps. Start at 10 NPS. 606K is the default, 702K adds timing attention, and 199K is fastest.",
   flowNps:"Average blocks per second, including stacks. 10 matches the demo. Raise for denser maps. Coarse beat snap can limit the result.",
-  style:"Mixed uses the general model. Community, ranked playlists and inscolosus bias patterns toward those training sources. They do not set difficulty.",
+  style:"Mixed uses all sources. Community, Ranked and inscolosus shape timing and patterns. Ranked combines both ranked playlists; it does not set difficulty.",
   takes:"Generate this many versions and keep the one the style model prefers. Two matches the demo. One is faster and skips scoring.",
   tp:"Higher samples more varied hand patterns. Lower favors the model’s most likely cuts and positions. Demo: 0.9.",
   tt:"Higher makes the final choice of paired hand patterns less predictable. Lower favors more likely combinations. Demo: 1.",

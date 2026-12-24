@@ -13,7 +13,7 @@ const fail = (e) => postMessage({ error: e.message || String(e) }),
     F(n).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / d));
 (async () => {
   let load = (name) =>
-    ort.InferenceSession.create(name + ".onnx", {
+    ort.InferenceSession.create(name + ".onnx" + (name.startsWith("flow/") ? "?v=flow2" : ""), {
       executionProviders: ["wasm"],
     });
   base = await load("base");
