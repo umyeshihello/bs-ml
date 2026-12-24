@@ -1,0 +1,293 @@
+import decode from "audio-decode";
+import { zipSync, strToU8 } from "fflate";
+const $ = (s) => document.querySelector(s),
+  form = $("form"),
+  go = $("#go"),
+  out = $("output"),
+  save = $("#save");
+const groups = {
+  "": [["threshold", "Note threshold", 0.2, 0, 1]],
+  "Timing & density": [
+    ["bpm", "BPM (0 = auto)", 0, 0, 1000],
+    ["low", "Auto BPM min", 90, 30, 400],
+    ["high", "Auto BPM max", 230.9, 30, 400],
+    ["harmonics", "Tempo multiples", 16, 1, 32, 1],
+    ["offset", "Shift notes (ms)", 0],
+    ["start", "Lead-in (s)", 1.5, 0],
+    ["end", "Tail gap (s)", 0.15, 0],
+    ["gap", "Peak gap (ms)", 30, 5],
+    ["sigma", "Smoothing (ms)", 4.25, 0, 500],
+    ["target", "Target NPS (0 = off)", 0, 0],
+    ["doubles", "Double bias", 1, 0],
+    ["left", "Left weight", 4, 0.001],
+    ["right", "Right weight", 4, 0.001],
+    ["joint", "Joint weight", 7, 0.001],
+  ],
+  "Model & placement": [
+    ["model", "Model", ["606K refined", "199K base"]],
+    ["strength", "Refiner strength", 1, 0, 5],
+    ["phases", "Pack phases", ["4", "2", "1"]],
+    ["seed", "Seed", 42, 0, 4294967295, 1],
+    ["temp", "Cut temperature", 0.35, 0.001],
+    ["pos", "Cell temperature", 1, 0.001],
+    ["hand", "Hand temperature", 1, 0.001],
+    ["rl", "RL strength", 1, 0, 100],
+    ["vision", "Center eye cells", ["Avoid", "Allow"]],
+    ["dots", "Dot cuts", ["Allow", "Avoid"]],
+  ],
+  "Song & map": [
+    ["title", "Title", ""],
+    ["subtitle", "Subtitle", ""],
+    ["artist", "Artist", "Unknown"],
+    ["mapper", "Mapper", "bs_ml (AI)"],
+    ["diff", "Difficulty", ["ExpertPlus", "Expert", "Hard", "Normal", "Easy"]],
+    ["njs", "Jump speed", 19, 0.01],
+    ["jump", "Jump offset", 0],
+    ["env", "Environment", "DefaultEnvironment"],
+    ["preview", "Preview start (s)", 0, 0],
+    ["length", "Preview length (s)", 12, 0.01],
+    ["shuffle", "Shuffle", 0, 0, 1],
+    ["period", "Shuffle period", 0.5, 0.01],
+    ["cover", "Cover", "file"],
+  ],
+  "Audio export": [
+    ["rate", "Sample rate", ["44100", "48000"]],
+    ["channels", "Channels", ["Stereo", "Mono"]],
+    ["quality", "Vorbis quality", 0.5, -0.1, 1],
+    ["gain", "Gain (dB)", 0, -90, 24],
+  ],
+};
+for (const [title, items] of Object.entries(groups)) {
+  let box = $("#settings");
+  if (title) {
+    box = box.appendChild(document.createElement("details"));
+    box.innerHTML = "<summary>" + title + "</summary>";
+  }
+  for (const [name, label, v, min, max, step] of items) {
+    let l = box.appendChild(document.createElement("label"));
+    l.textContent = label;
+    let el = l.appendChild(
+      document.createElement(Array.isArray(v) ? "select" : "input"),
+    );
+    el.name = name;
+    if (Array.isArray(v)) v.forEach((x) => el.add(new Option(x, x)));
+    else if (typeof v === "number") {
+      el.type = "number";
+      el.step = step || "any";
+      if (min != null) el.min = min;
+      if (max != null) el.max = max;
+      el.defaultValue = v;
+      el.required = true;
+    } else if (v === "file") {
+      el.type = "file";
+      el.accept = "image/png,image/jpeg,image/webp";
+    } else el.defaultValue = v;
+  }
+  if (!title)
+    box.insertAdjacentHTML(
+      "beforeend",
+      "<p>Higher = fewer notes. Target NPS overrides this.</p>",
+    );
+  if (title.startsWith("Timing"))
+    box.insertAdjacentHTML(
+      "beforeend",
+      "<small>BPM changes beat labels only. Positive shifts move notes later. Timing resolution: 5 ms.</small>",
+    );
+}
+const worker = new Worker("worker.js");
+let ready = false,
+  meta,
+  art;
+function clear() {
+  if (save.href) URL.revokeObjectURL(save.href);
+  save.hidden = true;
+  save.removeAttribute("href");
+}
+form.oninput = form.onreset = () => {
+  clear();
+  if (ready) out.textContent = "";
+};
+form.addEventListener(
+  "invalid",
+  (e) => {
+    let d = e.target.closest("details");
+    if (d) d.open;
+  },
+  true,
+);
+function busy(b) {
+  for (const e of form.elements) e.disabled = b;
+}
+function fail(e) {
+  console.error(e);
+  out.textContent = e.message || String(e);
+  if (ready) busy(false);
+}
+worker.onerror = fail;
+worker.onmessage = ({ data: d }) => {
+  if (d.error) return fail(Error(d.error));
+  if (d.ready) {
+    ready = true;
+    go.disabled = false;
+    out.textContent = "";
+    return;
+  }
+  if (d.status) {
+    out.textContent = d.status;
+    return;
+  }
+  try {
+    let { notes, bpm, dur, ogg, threshold } = d,
+      m = meta,
+      f = m.diff + "Standard.dat",
+      start = Math.min(m.preview, dur - 0.1);
+    let info = {
+      _version: "2.0.0",
+      _songName: m.title,
+      _songSubName: m.subtitle,
+      _songAuthorName: m.artist,
+      _levelAuthorName: m.mapper,
+      _beatsPerMinute: bpm,
+      _songTimeOffset: 0,
+      _shuffle: m.shuffle,
+      _shufflePeriod: m.period,
+      _previewStartTime: start,
+      _previewDuration: Math.min(m.length, dur - start),
+      _songFilename: "song.egg",
+      _coverImageFilename: "cover.png",
+      _environmentName: m.env || "DefaultEnvironment",
+      _difficultyBeatmapSets: [
+        {
+          _beatmapCharacteristicName: "Standard",
+          _difficultyBeatmaps: [
+            {
+              _difficulty: m.diff,
+              _difficultyRank:
+                9 - 2 * groups["Song & map"][4][2].indexOf(m.diff),
+              _beatmapFilename: f,
+              _noteJumpMovementSpeed: m.njs,
+              _noteJumpStartBeatOffset: m.jump,
+            },
+          ],
+        },
+      ],
+    };
+    let json = (x) => strToU8(JSON.stringify(x));
+    let zip = zipSync({
+      "Info.dat": json(info),
+      [f]: json({
+        _version: "2.0.0",
+        _notes: notes,
+        _events: [],
+        _obstacles: [],
+      }),
+      "song.egg": [ogg, { level: 0 }],
+      "cover.png": art,
+    });
+    save.href = URL.createObjectURL(
+      new Blob([zip], { type: "application/zip" }),
+    );
+    save.download = m.title.replace(/[^\w .-]/g, "_").slice(0, 120) + ".zip";
+    save.hidden = false;
+    out.textContent = `${notes.length} notes · ${(notes.length / dur).toFixed(2)} NPS · ${bpm} BPM · threshold ${threshold.toFixed(4)}`;
+    busy(false);
+  } catch (e) {
+    fail(e);
+  }
+};
+async function cover(file) {
+  let c = document.createElement("canvas");
+  c.width = c.height = 512;
+  let g = c.getContext("2d");
+  g.fillStyle = "#15212a";
+  g.fillRect(0, 0, 512, 512);
+  if (file.size) {
+    let im = await createImageBitmap(file),
+      s = Math.min(im.width, im.height);
+    g.drawImage(
+      im,
+      (im.width - s) / 2,
+      (im.height - s) / 2,
+      s,
+      s,
+      0,
+      0,
+      512,
+      512,
+    );
+    im.close();
+  } else
+    for (let [x, color] of [
+      [50, "#e13848"],
+      [270, "#20aaff"],
+    ]) {
+      g.fillStyle = color;
+      g.fillRect(x, 160, 192, 192);
+      g.fillStyle = "white";
+      g.fillRect(x + 36, 180, 120, 20);
+    }
+  return new Uint8Array(
+    await (await new Promise((r) => c.toBlob(r))).arrayBuffer(),
+  );
+}
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  clear();
+  try {
+    let file = $("#audio").files[0],
+      m = (meta = Object.fromEntries(new FormData(form)));
+    for (let el of form.elements)
+      if (el.type === "number") m[el.name] = el.valueAsNumber;
+    if (!m.bpm && m.low > m.high) throw Error("Check auto BPM range.");
+    if (m.bpm && m.bpm < 1)
+      throw Error("Enter 0 for automatic BPM or at least 1.");
+    busy(true);
+    out.textContent = "Decoding…";
+    m.title = m.title.trim() || file.name.replace(/\.[^.]+$/, "") || "Map";
+    art = await cover(m.cover);
+    delete m.cover;
+    let raw = await file.arrayBuffer(),
+      buf,
+      rate = +m.rate,
+      ch = m.channels === "Mono" ? 1 : 2;
+    try {
+      buf = await new OfflineAudioContext(ch, 1, rate).decodeAudioData(
+        raw.slice(0),
+      );
+    } catch {
+      try {
+        let { channelData: a, sampleRate } = await decode(raw);
+        buf = new AudioBuffer({
+          length: a[0].length,
+          numberOfChannels: a.length,
+          sampleRate,
+        });
+        a.forEach((x, i) => buf.copyToChannel(x, i));
+      } catch {
+        throw Error("Could not decode this file. Try WAV or FLAC.");
+      }
+    }
+    if (buf.duration < 3) throw Error("Choose at least 3 seconds of audio.");
+    async function convert(b, n, r, gain) {
+      let ctx = new OfflineAudioContext(n, Math.round(b.duration * r), r),
+        src = ctx.createBufferSource(),
+        gainNode = ctx.createGain();
+      gainNode.gain.value = gain;
+      src.buffer = b;
+      src.connect(gainNode).connect(ctx.destination);
+      src.start();
+      return ctx.startRendering();
+    }
+    let song = await convert(buf, ch, rate, 10 ** (m.gain / 20)),
+      mono = (await convert(song, 1, 16000, 1)).getChannelData(0).slice(),
+      channels = Array.from({ length: ch }, (_, i) =>
+        song.getChannelData(i).slice(),
+      );
+    worker.postMessage(
+      { m, mono, channels },
+      [mono, ...channels].map((x) => x.buffer),
+    );
+  } catch (e) {
+    fail(e);
+  }
+};

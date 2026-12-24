@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Beat Saber mapper</title
+  ><link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font:
+        16px/1.45 Arial,
+        sans-serif;
+      max-width: 530px;
+      margin: 6vh auto;
+      padding: 0 20px;
+      color: #212322;
+      background: #fafaf8;
+    }
+    h1 {
+      font-size: 24px;
+      margin-bottom: 0;
+    }
+    p,
+    small,
+    output {
+      font-size: 14px;
+      color: #505654;
+    }
+    p {
+      margin: 4px 0 24px;
+    }
+    input,
+    select,
+    button,
+    a {
+      font: inherit;
+      padding: 9px;
+      border: 1px solid #bbb;
+      border-radius: 4px;
+      min-height: 44px;
+      min-width: 0;
+      background: white;
+      color: inherit;
+    }
+    input[type="file"] {
+      display: block;
+      width: 100%;
+      margin: 5px 0;
+    }
+    label {
+      display: grid;
+      grid-template-columns: 55% 45%;
+      align-items: center;
+      margin: 9px 0;
+    }
+    label.file {
+      display: block;
+    }
+    details {
+      border-top: 1px solid #ccc;
+    }
+    summary {
+      cursor: pointer;
+      padding: 12px 0;
+    }
+    button,
+    a {
+      cursor: pointer;
+      padding: 10px 14px;
+    }
+    #go,
+    a {
+      background: #185543;
+      color: white;
+      border: 0;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    footer {
+      margin: 14px 0;
+    }
+    output {
+      display: block;
+      margin: 12px 0;
+      overflow-wrap: anywhere;
+    }
+    a {
+      display: inline-block;
+    }
+    a[hidden] {
+      display: none;
+    }
+  </style>
+  <h1>Beat Saber mapper</h1>
+  <p>Runs in your browser. Nothing gets uploaded.</p>
+  <form>
+    <label class="file"
+      >Audio<input
+        id="audio"
+        type="file"
+        required
+        accept="audio/*,.egg,.ogg,.opus,.aiff,.aif,.wav,.mp3,.m4a,.mp4,.aac,.flac,.webm,.wma,.ape,.wv,.caf" /></label
+    ><small>MP3, WAV, FLAC, M4A, Ogg, Opus, AIFF and more</small>
+    <div id="settings"></div>
+    <footer>
+      <button id="go" disabled>Generate map</button>
+      <button type="reset">Reset</button>
+    </footer>
+  </form>
+  <output>Loading local model…</output
+  ><a hidden id="save">Download ZIP</a>
+  <script src="app.js"></script>
+</html>

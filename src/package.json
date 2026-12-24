@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "audio-decode": "^4.3.1",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "kissfft-js": "^0.1.8",
+    "onnxruntime-web": "^1.22.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "vorbis-encoder-js": "^1.0.2"
+  },
+  "scripts": {
+    "build": "esbuild ui.js --bundle --minify --outfile=../app.js && esbuild worker.js --bundle --minify --external:fs --external:path --outfile=../worker.js"
+  }
+}
