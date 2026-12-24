@@ -95,6 +95,7 @@ for (const [title, items] of Object.entries(groups)) {
     );
 }
 const worker = new Worker("worker.js");
+let runNumber = 0;
 let ready = false,
   meta,
   art;
@@ -103,6 +104,7 @@ function clear() {
   if (save.href) URL.revokeObjectURL(save.href);
   save.hidden = true;
   save.removeAttribute("href");
+  save.removeAttribute("download");
 }
 form.oninput = form.onreset = () => {
   clear();
@@ -188,11 +190,12 @@ worker.onmessage = ({ data: d }) => {
     save.href = URL.createObjectURL(
       new Blob([zip], { type: "application/zip" }),
     );
-    save.download = m.title.replace(/[^\w .-]/g, "_").slice(0, 120) + ".zip";
+    const run = ++runNumber;
+    save.download = m.title.replace(/[^\w .-]/g, "_").slice(0, 120) + `-run${run}-seed${m.seed}.zip`;
     save.hidden = false;
     out.textContent = `${notes.length} notes · ${(notes.length / dur).toFixed(2)} NPS · ${bpm} BPM · threshold ${threshold.toFixed(4)}`;
     busy(false);
-    window.previewMap?.(zip,save.download,save.href);
+    window.previewMap?.(zip,save.download,save.href,`Run ${run} · Seed ${m.seed}`);
   } catch (e) {
     fail(e);
   }
