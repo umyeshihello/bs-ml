@@ -6,7 +6,7 @@ const $ = (s) => document.querySelector(s),
   out = $("output"),
   save = $("#save");
 const groups = {
-  "": [["threshold", "Note threshold", 0.2, 0, 1]],
+  "": [["threshold", "Note threshold", 0.2, 0, 1],["flowNps","FlowMapper NPS",10,0.1,80]],
   "Timing & density": [
     ["bpm", "BPM (0 = auto)", 0, 0, 1000],
     ["grid", "Beat snap", ["Off", "1/1", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/24", "1/32", "1/48", "1/64"]],
@@ -25,7 +25,12 @@ const groups = {
     ["joint", "Joint weight", 7, 0.001],
   ],
   "Model & placement": [
-    ["model", "Model", ["606K refined", "702K hybrid", "199K base"]],
+    ["model", "Model", ["606K refined", "702K hybrid", "199K base", "FlowMapper"]],
+    ["style","Mapping style",["Mixed","Community","Ranked 9–10","Ranked 7.5","inscolosus"]],
+    ["takes","Ranked takes",2,1,6,1],
+    ["tp","Pattern temperature",0.9,0.05,5],
+    ["tt","Pair temperature",1,0.05,5],
+    ["ear","Double evidence",1.5,0,5],
     ["strength", "Refiner strength", 1, 0, 5],
     ["phases", "Pack phases", ["4", "2", "1"]],
     ["seed", "Seed", 42, 0, 4294967295, 1],
@@ -95,7 +100,20 @@ for (const [title, items] of Object.entries(groups)) {
       "<small>Beat snap uses fractions of a beat. Shift notes moves the grid.</small>",
     );
 }
-const worker = new Worker("worker.js?v=hybrid1");
+const worker = new Worker("worker.js?v=flow1");
+const flowOnly = new Set(['flowNps','style','takes','tp','tt','ear']);
+const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
+function syncControls(){
+  const flow=form.elements.model.value==='FlowMapper';
+  for(const field of form.querySelectorAll('#settings input,#settings select')){
+    const off=flow?legacyOnly.has(field.name):flowOnly.has(field.name);
+    field.closest('label').hidden=off;field.disabled=off;
+  }
+  $('#settings > p').textContent=flow?'Plans the note count, then ranks patterns. Slower, especially with more takes.':'Higher = fewer notes. Target NPS overrides this.';
+}
+syncControls();
+form.elements.model.addEventListener('change',syncControls);
+form.addEventListener('reset',()=>{form.elements.model.selectedIndex=0;syncControls()});
 let runNumber = 0;
 let ready = false,
   meta,
@@ -121,6 +139,7 @@ form.addEventListener(
 );
 function busy(b) {
   for (const e of form.elements) e.disabled = b;
+  if (!b) syncControls();
 }
 function fail(e) {
   console.error(e);
@@ -133,7 +152,7 @@ worker.onmessage = ({ data: d }) => {
   if (d.ready) {
     ready = true;
     go.disabled = false;
-    out.textContent = "";
+    out.textContent = d.flowError || "";
     return;
   }
   if (d.status) {
@@ -194,7 +213,7 @@ worker.onmessage = ({ data: d }) => {
     const run = ++runNumber;
     save.download = m.title.replace(/[^\w .-]/g, "_").slice(0, 120) + `-run${run}-seed${m.seed}.zip`;
     save.hidden = false;
-    out.textContent = `${notes.length} notes · ${(notes.length / dur).toFixed(2)} NPS · ${bpm} BPM · threshold ${threshold.toFixed(4)}`;
+    out.textContent = `${notes.length} notes · ${(notes.length / dur).toFixed(2)} NPS · ${bpm} BPM · ` + (threshold==null?'FlowMapper':`threshold ${threshold.toFixed(4)}`);
     busy(false);
     window.previewMap?.(zip,save.download,save.href,`Run ${run} · Seed ${m.seed}`);
   } catch (e) {
@@ -289,9 +308,10 @@ form.onsubmit = async (e) => {
       channels = Array.from({ length: ch }, (_, i) =>
         song.getChannelData(i).slice(),
       );
+    const y24=m.model==='FlowMapper'?(await convert(song,1,24000,1)).getChannelData(0).slice():null;
     worker.postMessage(
-      { m, mono, channels },
-      [mono, ...channels].map((x) => x.buffer),
+      { m, mono, channels, y24 },
+      [mono, ...channels,y24].filter(Boolean).map((x) => x.buffer),
     );
   } catch (e) {
     fail(e);

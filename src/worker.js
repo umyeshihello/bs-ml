@@ -1,9 +1,10 @@
+import { generateFlow, loadFlow } from "./flow.js";
 import { FFTR } from "kissfft-js";
 import { encoder as Encoder } from "vorbis-encoder-js";
 importScripts("ort.wasm.min.js");
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = new URL(".", location.href).href;
-let base, refine, hybrid, head, policy;
+let base, refine, hybrid, head, policy, flowError;
 const fail = (e) => postMessage({ error: e.message || String(e) }),
   status = (status) => postMessage({ status }),
   F = (n) => new Float32Array(n),
@@ -20,7 +21,9 @@ const fail = (e) => postMessage({ error: e.message || String(e) }),
   hybrid = await load("hybrid");
   head = await load("head");
   policy = await (await fetch("policy.json")).json();
-  postMessage({ ready: true });
+  status('Loading FlowMapper · 39 MB…');
+  try {await loadFlow(load)} catch(e){flowError='FlowMapper did not load. Reconnect and refresh. '+e.message}
+  postMessage({ ready: true, flowError });
 })().catch(fail);
 async function run(net, ...inputs) {
   let result = await net.run(
@@ -347,19 +350,22 @@ async function render(latent, events, beat, m) {
   }
   return notes;
 }
-self.onmessage = async ({ data: { mono, channels, m } }) => {
+self.onmessage = async ({ data: { mono, channels, m, y24 } }) => {
   try {
     if (!mono.some((x) => Math.abs(x) > 1e-5))
       throw Error("No audible signal.");
-    let dur = channels[0].length / +m.rate,
-      x = features(mono),
-      { p, latent } = await infer(x, m),
-      bpm = m.bpm || tempo(x, m),
-      { events, threshold, beat } = picks(p, dur, m, bpm);
-    if (!events.length)
-      throw Error("No notes found. Lower the threshold or shorten the gaps.");
-    status("Placing blocks…");
-    let notes = await render(latent, events, beat, m);
+    let dur = channels[0].length / +m.rate, notes, threshold=null;
+    const flow=m.model==='FlowMapper', x=flow&&m.bpm?null:features(mono), bpm=m.bpm||tempo(x,m);
+    if(flow){
+      if(flowError)throw Error(flowError);
+      notes=await generateFlow(y24,dur,bpm,m,run,status,rng);
+    } else {
+      const {p,latent}=await infer(x,m), selection=picks(p,dur,m,bpm);
+      threshold=selection.threshold;
+      if (!selection.events.length) throw Error("No notes found. Lower the threshold or shorten the gaps.");
+      status("Placing blocks…");
+      notes=await render(latent,selection.events,selection.beat,m);
+    }
     status("Encoding Vorbis…");
     let enc = new Encoder(+m.rate, channels.length, m.quality, {});
     for (let i = 0; i < channels[0].length; i += 4096)
