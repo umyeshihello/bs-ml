@@ -14,7 +14,7 @@ export async function loadFlow(load) {
   if (sweep.length !== 512 * 64 || table.pats.length !== 512)
     throw Error("Invalid pattern table");
   nets = {};
-  for (const key of ["encoder", "step", "right", "plan", "judge"])
+  for (const key of ["encoder", "condition", "step", "right", "plan", "judge"])
     nets[key] = await load("flow/" + key);
 }
 function median(a) {
@@ -58,35 +58,35 @@ function mel(y) {
     q[i] = Math.max(0, Math.min(255, ((x[i] - top + 5) * 255) / 5.5));
   return q;
 }
-async function encode(x, nps, src, run, status) {
-  const n = x.length / 96,
-    am = F(n * 64),
-    az = F(Math.ceil(n / 8) * 256),
-    p = F(n * 3),
-    c = tensor(Float32Array.of(nps, src), 2);
-  let cond;
+// Only the current recording lives in the worker. The UI assigns a fresh
+// ID whenever the input bytes or PCM conversion change, but not for bitrate.
+let listening;
+export function clearListening() {
+  listening = undefined;
+}
+async function listen(y, run, status) {
+  status("FlowMapper · analyzing audio…");
+  const x = mel(y), n = x.length / 96,
+    am = F(n * 64), az = F(Math.ceil(n / 8) * 256);
   for (let i = 0; i < n; i += 2048) {
     status(`FlowMapper · listening ${Math.floor((100 * i) / n)}%`);
-    let window = F(4096 * 96),
-      start = (i - 1024) * 96;
-    for (
-      let j = Math.max(0, -start);
-      j < Math.min(window.length, x.length - start);
-      j++
-    )
+    const window = F(4096 * 96), start = (i - 1024) * 96;
+    for (let j = Math.max(0, -start); j < Math.min(window.length, x.length - start); j++)
       window[j] = x[start + j] / 255;
-    const [u, z, v, o] = await run(
-      nets.encoder,
-      tensor(window, 1, 4096, 96),
-      c,
-    );
-    cond = v;
+    const [u, z] = await run(nets.encoder, tensor(window, 1, 4096, 96));
     am.set(u.subarray(0, (n - i) * 64), i * 64);
     az.set(z.subarray(0, az.length - i * 32), i * 32);
-    for (let j = 0; j < Math.min(o.length, (n - i) * 3); j++)
-      p[i * 3 + j] = 1 / (1 + 3 * Math.exp(-o[j]));
   }
-  return { am, az, p, cond };
+  return { x, am, az };
+}
+async function condition(audio, nps, src, run) {
+  const { am, az } = audio;
+  const [cond, logits] = await run(
+    nets.condition, tensor(am, am.length / 64, 64),
+    tensor(Float32Array.of(nps, src), 2),
+  );
+  const p = logits.map(v => 1 / (1 + 3 * Math.exp(-v)));
+  return { am, az, cond, p, nps, src };
 }
 function smooth(x) {
   let w = Array.from({ length: 7 }, (_, i) =>
@@ -453,9 +453,12 @@ export async function generateFlow(y, dur, bpm, m, run, status, rng) {
   ]).get(m.style);
   if (src === undefined || !Number.isInteger(m.takes) || m.takes < 1 || m.takes > 6)
     throw Error("Check FlowMapper settings.");
-  status("FlowMapper · analyzing audio…");
-  let x = mel(y),
-    mem = await encode(x, m.flowNps, src, run, status);
+  if (!listening) listening = await listen(y, run, status);
+  else status("FlowMapper · reusing audio analysis…");
+  // Fresh onset probabilities for each style/density; never cache a chart.
+  if (listening.mem?.nps !== m.flowNps || listening.mem.src !== src)
+    listening.mem = await condition(listening, m.flowNps, src, run);
+  const { x, mem } = listening;
   let events = await plan(x, mem.p, dur, bpm, m, src, run),
     best,
     top = -Infinity;

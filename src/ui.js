@@ -100,7 +100,7 @@ for (const [title, items] of Object.entries(groups)) {
       "<small>Beat snap uses fractions of a beat. Shift notes moves the grid.</small>",
     );
 }
-const worker = new Worker("worker.js?v=audio1");
+const worker = new Worker("worker.js?v=listen1");
 const flowOnly = new Set(['flowNps','style','takes','tp','tt','ear']);
 const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
 function syncControls(){
@@ -116,8 +116,11 @@ form.elements.model.addEventListener('change',syncControls);
 form.addEventListener('reset',()=>{form.elements.model.selectedIndex=0;syncControls()});
 let runNumber = 0;
 // One in-memory entry, shared by all models. Only successful encodes are cached.
-let audioCache = null, pendingAudio = null;
-form.addEventListener("reset", () => { audioCache = null; });
+let audioCache = null, pendingAudio = null, nextAudioId = 0;
+form.addEventListener("reset", () => {
+  audioCache = null;
+  worker.postMessage({ resetAudio: true });
+});
 let ready = false,
   meta,
   art;
@@ -166,7 +169,10 @@ worker.onmessage = ({ data: d }) => {
   try {
     const audio = pendingAudio;
     pendingAudio = null;
-    if (d.ogg) audio.ogg = d.ogg;
+    if (d.ogg) {
+      audio.ogg = d.ogg;
+      audio.quality = meta.quality;
+    }
     if (!audio.ogg?.length) throw Error("Missing Vorbis audio.");
     audioCache = audio;
     let { notes, bpm, dur, threshold } = d,
@@ -271,7 +277,7 @@ function sendAudio(m, audio, channels = []) {
   const mono = audio.mono.slice();
   const y24 = m.model === "FlowMapper" ? audio.y24.slice() : null;
   worker.postMessage(
-    { m, mono, channels, y24, dur: audio.dur },
+    { m, mono, channels, y24, dur: audio.dur, audioId: audio.id },
     [mono, ...channels, y24].filter(Boolean).map((x) => x.buffer),
   );
 }
@@ -300,11 +306,13 @@ form.onsubmit = async (e) => {
     const source = crypto.subtle
       ? new Uint8Array(await crypto.subtle.digest("SHA-256", raw)).join(":")
       : file;
-    const settings = JSON.stringify([rate, ch, m.gain, m.quality]);
+    // Vorbis quality affects the export, not the PCM the model hears.
+    const settings = JSON.stringify([rate, ch, m.gain]);
     if (audioCache?.source !== source || audioCache.settings !== settings)
       audioCache = null;
     const flow = m.model === "FlowMapper";
-    if (audioCache && (!flow || audioCache.y24)) {
+    const reuseOgg = audioCache && audioCache.quality === m.quality;
+    if (reuseOgg && (!flow || audioCache.y24)) {
       out.textContent = "Reusing audio…";
       return sendAudio(m, audioCache);
     }
@@ -340,11 +348,11 @@ form.onsubmit = async (e) => {
     const song = await convert(buf, ch, rate, 10 ** (m.gain / 20));
     // A first switch to FlowMapper needs 24 kHz analysis, not a new export.
     const audio = audioCache || {
-      source, settings, dur: song.length / rate,
+      id: ++nextAudioId, source, settings, dur: song.length / rate,
       mono: (await convert(song, 1, 16000, 1)).getChannelData(0).slice(),
     };
-    if (flow) audio.y24 = (await convert(song, 1, 24000, 1)).getChannelData(0).slice();
-    const channels = audio.ogg ? [] : Array.from({ length: ch }, (_, i) =>
+    if (flow && !audio.y24) audio.y24 = (await convert(song, 1, 24000, 1)).getChannelData(0).slice();
+    const channels = reuseOgg ? [] : Array.from({ length: ch }, (_, i) =>
       song.getChannelData(i).slice(),
     );
     sendAudio(m, audio, channels);

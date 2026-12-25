@@ -1,4 +1,4 @@
-import { generateFlow, loadFlow } from "./flow.js";
+import { clearListening, generateFlow, loadFlow } from "./flow.js";
 import { FFTR } from "kissfft-js";
 import { encoder as Encoder } from "vorbis-encoder-js";
 importScripts("ort.wasm.min.js");
@@ -13,7 +13,7 @@ const fail = (e) => postMessage({ error: e.message || String(e) }),
     F(n).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / d));
 (async () => {
   let load = (name) =>
-    ort.InferenceSession.create(name + ".onnx" + (name.startsWith("flow/") ? "?v=flow3" : ""), {
+    ort.InferenceSession.create(name + ".onnx" + (name === "flow/encoder" || name === "flow/condition" ? "?v=listen1" : name.startsWith("flow/") ? "?v=flow3" : ""), {
       executionProviders: ["wasm"],
     });
   base = await load("base");
@@ -350,7 +350,13 @@ async function render(latent, events, beat, m) {
   }
   return notes;
 }
-self.onmessage = async ({ data: { mono, channels, m, y24, dur } }) => {
+let lastAudioId;
+self.onmessage = async ({ data: { mono, channels, m, y24, dur, audioId, resetAudio } }) => {
+  if (resetAudio || !audioId || audioId !== lastAudioId) {
+    clearListening();
+    lastAudioId = audioId;
+  }
+  if (resetAudio) return;
   try {
     if (!mono.some((x) => Math.abs(x) > 1e-5))
       throw Error("No audible signal.");

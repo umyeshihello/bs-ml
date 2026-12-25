@@ -4,7 +4,7 @@ Static GitHub Pages app. No backend, telemetry or runtime CDN. Serve this folder
 
 Choose a local recording you have permission to use. Generate map, then Download ZIP. Extract into a new CustomLevels subfolder. Inspect before playing: AI challenge patterns can be impractical; no alternation rules. One Standard difficulty, no lights or obstacles. Exact simultaneous cell overlaps are prohibited.
 
-Reruns reuse the last Vorbis export and analysis audio in memory. The cache checks file contents on HTTPS and localhost (file selection on plain HTTP), sample rate, channel count, gain and quality. Changing mapping options, cover or metadata does not re-encode audio. Reset or reload to clear the cache. No recording is written to browser storage.
+Reruns reuse the last Vorbis export and analysis audio in memory. The cache checks file contents on HTTPS and localhost (file selection on plain HTTP), sample rate, channel count, gain and quality. FlowMapper also reuses the last recording’s mel features and encoder outputs. Changing style or NPS only reruns the small conditioning head before planning. Vorbis quality changes re-encode without repeating the listening pass. Other audio export changes invalidate both caches. Changing mapping options, cover or metadata does not re-encode audio. Reset or reload to clear the cache. No recording is written to browser storage.
 
 ## Model choice
 
