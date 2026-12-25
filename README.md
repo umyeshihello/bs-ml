@@ -14,13 +14,13 @@ Each ZIP includes the audio and one Standard difficulty. Maps have no lights or 
 
 ## Tune FlowMapper
 
-Start with the defaults: `Mixed` · `10 NPS` · `2 ranked takes` · `Smart parity` · `Seed 42` · `Snap off`
+Start with the defaults: `Mixed` · `10 NPS` · `2 ranked takes` · `Strict parity` · `Seed 42` · `Snap off`
 
 | Want to… | Change this |
 | --- | --- |
 | Make a map less crowded | Lower **FlowMapper NPS**. It averages blocks per second across the whole song, including stacks and doubles. |
 | Try different patterns | Change **Seed** or switch **Mapping style** between Mixed, Challenge and Ranked. |
-| Avoid same-direction repeats | **Smart** allows occasional resets after rests or repeated accents. **Strict** blocks them. **Unrestricted** keeps the original behavior. |
+| Control wrist movement | **Strict** blocks same-direction repeats. **Stricter** also filters wrist rolls: no palm-up cuts or [wrist rotations](https://bsmg.wiki/mapping/intermediate-mapping.html#rotations) over 45° between swings. **Smart** allows cued resets. **Unrestricted** keeps the original behavior. |
 | Generate faster | Set **Ranked takes** to 1. With more takes, FlowMapper scores the alternatives and keeps its favorite. |
 | Snap notes to a grid | Turn on **Beat snap**. Coarser grids can reduce the note count. |
 
