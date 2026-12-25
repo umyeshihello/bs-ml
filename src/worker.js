@@ -15,7 +15,7 @@ const fail = (e) => postMessage({ error: e.message || String(e) }),
     F(n).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / d));
 (async () => {
   const load = (name) => {
-    const version = name.startsWith("flow-v2/") ? "?v=fm2a"
+    const version = name.startsWith("flow-v2/") ? "?v=fm2b"
       : name === "flow/encoder" || name === "flow/condition" ? "?v=listen1"
       : name.startsWith("flow/") ? "?v=flow3" : "";
     return ort.InferenceSession.create(name + ".onnx" + version, {

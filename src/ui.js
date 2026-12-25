@@ -104,7 +104,7 @@ for (const [title, items] of Object.entries(groups)) {
     );
 }
 const isFlow = model => model === "FlowMapper v2" || model === "FlowMapper";
-const worker = new Worker("worker.js?v=fm2a");
+const worker = new Worker("worker.js?v=fm2b");
 const flowOnly = new Set(['flowNps','style','parity','resets','takes','tp','tt','ear']);
 const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
 const { multiple, quantity } = form.elements;
