@@ -28,7 +28,7 @@ const groups = {
   "Model & placement": [
     ["model", "Model", ["FlowMapper v2", "FlowMapper", "606K refined", "702K hybrid", "199K base"]],
     ["style","Mapping style",["Mixed","Challenge","Ranked"]],
-    ["parity","Parity handling",["Smart","Strict","Unrestricted"]],
+    ["parity","Parity handling",["Strict","Smart","Unrestricted"]],
     ["resets","Reset allowance",50,0,100,1],
     ["takes","Ranked takes",2,1,6,1],
     ["tp","Pattern temperature",0.9,0.05,5],
