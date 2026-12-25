@@ -2,7 +2,7 @@
 
 Static GitHub Pages app. No backend, telemetry or runtime CDN. Serve this folder with `python3 -m http.server 8000 --bind 127.0.0.1` then open http://127.0.0.1:8000/ (not file://). Wait until Generate map is enabled; the network can then be disconnected. Use a modern browser with WebAssembly SIMD. Large files require enough RAM for decoded audio, intermediate buffers and the ZIP.
 
-Choose a local recording you have permission to use. Generate map, then Download ZIP. Extract into a new CustomLevels subfolder. Inspect before playing: AI challenge patterns can be impractical; no alternation rules. One Standard difficulty, no lights or obstacles. Exact simultaneous cell overlaps are prohibited.
+Choose a local recording you have permission to use. Generate map, then Download ZIP. Extract into a new CustomLevels subfolder. Inspect before playing: AI challenge patterns can be impractical even with swing checks. One Standard difficulty, no lights or obstacles. Exact simultaneous cell overlaps are prohibited.
 
 Reruns reuse the last Vorbis export and analysis audio in memory. The cache checks file contents on HTTPS and localhost (file selection on plain HTTP), sample rate, channel count, gain and quality. FlowMapper also reuses the last recording’s mel features and encoder outputs. Changing style or NPS only reruns the small conditioning head before planning. Vorbis quality changes re-encode without repeating the listening pass. Other audio export changes invalidate both caches. Changing mapping options, cover or metadata does not re-encode audio. Reset or reload to clear the cache. No recording is written to browser storage.
 
@@ -13,6 +13,14 @@ FlowMapper is selected on page load and reset. The earlier models remain availab
 ### FlowMapper (default)
 
 The default preset is Mixed, 10 NPS, two ranked takes, seed 42, snap off. FlowMapper replaces Note threshold with FlowMapper NPS. It uses separate pattern, pair and double-evidence controls. One take runs faster and skips the quality scorer. More takes compete on style, not difficulty. Mapping style offers Mixed (all sources), Challenge (community and inscolosus maps), and Ranked (both ranked playlists). Each merged style weights its learned vectors by training chart count and pools the rhythm statistics. Style does not set difficulty.
+
+**Parity handling** checks each saber separately during pattern selection. A double directional is a separate swing within 45° of that hand’s previous cut. Aligned stacks and compatible forward continuations less than 45 ms apart count as one swing. Dot cuts use an estimated direction. No notes are removed or retimed.
+
+- **Smart** (default) allows a reset after a substantial rest or when a repeated accent leaves enough recovery time. Reset allowance (0–100, default 50) adjusts the recovery requirement and sampling penalty; 0 disables resets. It estimates intent, not a target percentage.
+- **Strict** rejects double directionals even after long breaks.
+- **Unrestricted** uses the previous FlowMapper sampling and ranking rules.
+
+Smart and Strict also downweight fast turns and large reaches, and penalize awkward passages when ranking takes. These are decoder heuristics, not new weights. Run `node --test src/parity.test.mjs` to check them.
 
 The browser loads about 39 MB of extra weights. Audio stays local. The 24 kHz analysis uses the trained 5 ms encoder, a bidirectional event-count planner, a history-aware joint pattern decoder and the learned style scorer. Generation is slower than the earlier models. It budgets blocks across the whole recording, including simultaneous hits and stacks. Coarse snap can cap the count. If there are not enough distinct attacks, lower NPS or trim the lead-in and tail settings. Inspect results before playing. Browser resampling and seeded random draws differ from the Python version; expect similar style, not identical notes.
 

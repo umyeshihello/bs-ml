@@ -27,6 +27,8 @@ const groups = {
   "Model & placement": [
     ["model", "Model", ["FlowMapper", "606K refined", "702K hybrid", "199K base"]],
     ["style","Mapping style",["Mixed","Challenge","Ranked"]],
+    ["parity","Parity handling",["Smart","Strict","Unrestricted"]],
+    ["resets","Reset allowance",50,0,100,1],
     ["takes","Ranked takes",2,1,6,1],
     ["tp","Pattern temperature",0.9,0.05,5],
     ["tt","Pair temperature",1,0.05,5],
@@ -100,20 +102,21 @@ for (const [title, items] of Object.entries(groups)) {
       "<small>Beat snap uses fractions of a beat. Shift notes moves the grid.</small>",
     );
 }
-const worker = new Worker("worker.js?v=listen1");
-const flowOnly = new Set(['flowNps','style','takes','tp','tt','ear']);
+const worker = new Worker("worker.js?v=parity1");
+const flowOnly = new Set(['flowNps','style','parity','resets','takes','tp','tt','ear']);
 const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
 function syncControls(){
   const flow=form.elements.model.value==='FlowMapper';
   for(const field of form.querySelectorAll('#settings input,#settings select')){
-    const off=flow?legacyOnly.has(field.name):flowOnly.has(field.name);
+    const off=flow ? legacyOnly.has(field.name) || (field.name==='resets' && form.elements.parity.value!=='Smart') : flowOnly.has(field.name);
     field.closest('label').hidden=off;field.disabled=off;
   }
   $('#settings > p').textContent=flow?'Plans the note count, then ranks patterns. Slower, especially with more takes.':'Higher = fewer notes. Target NPS overrides this.';
 }
 syncControls();
 form.elements.model.addEventListener('change',syncControls);
-form.addEventListener('reset',()=>{form.elements.model.selectedIndex=0;syncControls()});
+form.elements.parity.addEventListener('change',syncControls);
+form.addEventListener('reset',()=>{form.elements.model.selectedIndex=0;form.elements.parity.selectedIndex=0;syncControls()});
 let runNumber = 0;
 // One in-memory entry, shared by all models. Only successful encodes are cached.
 let audioCache = null, pendingAudio = null, nextAudioId = 0;

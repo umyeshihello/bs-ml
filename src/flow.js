@@ -1,8 +1,9 @@
 // FlowMapper revision: audio -> schedule -> constrained pattern decoder -> style ranking.
+import { pattern, assess, cues, riskPenalty } from "./parity.mjs";
 import { FFTR } from "kissfft-js";
 const F = (n) => new Float32Array(n),
   tensor = (x, ...dims) => new ort.Tensor("float32", x, dims);
-let nets, table, sweep;
+let nets, table, sweep, shapes;
 export async function loadFlow(load) {
   const fetchLocal = async (name) => {
     let r = await fetch("flow/" + name);
@@ -13,6 +14,8 @@ export async function loadFlow(load) {
   sweep = new Uint8Array(await (await fetchLocal("sweeps.bin")).arrayBuffer());
   if (sweep.length !== 512 * 64 || table.pats.length !== 512)
     throw Error("Invalid pattern table");
+  const used = new Set(table.legal.flat(2));
+  shapes = table.pats.map((p,i) => used.has(i) ? pattern(p) : null);
   nets = {};
   for (const key of ["encoder", "condition", "step", "right", "plan", "judge"])
     nets[key] = await load("flow/" + key);
@@ -251,6 +254,8 @@ async function write(
   run,
   status,
 ) {
+  const guarded = m.parity !== "Unrestricted";
+  const hands = [null, null], risks = [[], []];
   const { pats, legal } = table,
     cache = F(80 * 127 * 32),
     mask = F(128).fill(-1e9),
@@ -320,12 +325,16 @@ async function write(
       nearR = e.time - when[1] < 0.045 - 1e-9,
       soon =
         j + 1 < events.length && events[j + 1].time - e.time < 0.045 - 1e-9;
+    // Score each hand token once, not once for every possible pair.
+    const options = guarded ? hands.map(hand => shapes.map(shape =>
+      shape && assess(hand, shape, e, m.parity, m.resets))) : null;
     const bySize = [new Map(), new Map(), new Map()];
     for (let k = 0; k < a.length; k++) {
       let l = a[k],
         r = b[k];
       if (
         (soon && l && r) ||
+        (guarded && ((l && !options[0][l]) || (r && !options[1][r]))) ||
         (nearL && !sweepOK(last[0], l)) ||
         (nearR && !sweepOK(last[1], r))
       )
@@ -340,7 +349,7 @@ async function write(
     for (let group of bySize) {
       if (!group.size) continue;
       let q = [...group.keys()],
-        z = q.map((l) => left[l] / m.tp),
+        z = q.map((l) => left[l] / m.tp - (guarded && l ? options[0][l].cost : 0)),
         l = q[draw(z, random)];
       ls[rr.length] = l;
       rr.push(group.get(l));
@@ -362,12 +371,18 @@ async function write(
       for (let r of rr[k]) {
         const odds = !l ? pr - pb : !r ? pl - pb : pb;
         choices.push([l, r]);
-        rank.push((mass[k] + logits[r] - norm + Math.log(odds + 1e-5)) / m.tt);
+        const cost = guarded && r ? options[1][r].cost : 0;
+        rank.push((mass[k] + logits[r] - norm + Math.log(odds + 1e-5) - cost) / m.tt);
       }
     }
     lr = choices[draw(rank, random)];
     for (let hand = 0; hand < 2; hand++)
       if (lr[hand]) {
+        if (guarded) {
+          const state = options[hand][lr[hand]];
+          hands[hand] = state;
+          if (!state.sweep) risks[hand].push(state.risk);
+        }
         last[hand] = lr[hand];
         at[hand] = prev;
         when[hand] = e.time;
@@ -381,7 +396,7 @@ async function write(
           });
       }
   }
-  return notes;
+  return {notes, penalty: guarded ? riskPenalty(risks) : 0};
 }
 // Same 25 sequence features as flow.quality.describe, including partial charts.
 function describe(notes) {
@@ -451,7 +466,9 @@ export async function generateFlow(y, dur, bpm, m, run, status, rng) {
   const src = new Map([
     ["Mixed", 0], ["Challenge", 1], ["Ranked", 2],
   ]).get(m.style);
-  if (src === undefined || !Number.isInteger(m.takes) || m.takes < 1 || m.takes > 6)
+  if (!["Smart", "Strict", "Unrestricted"].includes(m.parity) ||
+      (m.parity === "Smart" && (!Number.isInteger(m.resets) || m.resets < 0 || m.resets > 100)) ||
+      src === undefined || !Number.isInteger(m.takes) || m.takes < 1 || m.takes > 6)
     throw Error("Check FlowMapper settings.");
   if (!listening) listening = await listen(y, run, status);
   else status("FlowMapper · reusing audio analysis…");
@@ -462,8 +479,9 @@ export async function generateFlow(y, dur, bpm, m, run, status, rng) {
   let events = await plan(x, mem.p, dur, bpm, m, src, run),
     best,
     top = -Infinity;
+  if (m.parity !== "Unrestricted") events = cues(events, mem.p);
   for (let i = 0; i < m.takes; i++) {
-    let notes = await write(
+    const {notes, penalty} = await write(
       events,
       mem,
       m,
@@ -475,6 +493,7 @@ export async function generateFlow(y, dur, bpm, m, run, status, rng) {
     );
     let score =
       m.takes === 1 ? 0 : (await run(nets.judge, describe(notes)))[0][0];
+    if (m.takes > 1) score -= penalty;
     if (score > top) {
       top = score;
       best = notes;
