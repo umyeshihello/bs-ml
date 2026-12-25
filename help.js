@@ -34,8 +34,8 @@ const explanations = {
   resets:"Smart only. Higher values allow more resets after breaks or on repeated accents. Zero blocks them. This is a preference, not a percentage of notes.",
   takes:"Generate this many versions and keep the highest score. Smart and Strict also consider awkward local transitions. One skips ranking, not the swing checks.",
   tp:"Higher samples more varied hand patterns. Lower favors the model’s most likely cuts and positions. Demo: 0.9.",
-  tt:"Higher makes the final choice of paired hand patterns less predictable. Lower favors more likely combinations. Demo: 1.",
-  ear:"Higher gives stronger simultaneous audio predictions more of the planned extra blocks. Does not increase the requested NPS. Demo: 1.5.",
+  tt:"How adventurous the AI is when choosing what both hands do together. Lower favors familiar, predictable patterns. Higher gives you more unusual combinations.",
+  ear:"How much the music guides where doubles go. Lower lets the mapping pattern lead. Higher favors moments when the music suggests both hands should hit together. That means different placement, not necessarily more doubles.",
   strength:
     "How much the second timing pass changes the base predictions. 0 uses base timing, 1 applies the full correction. Above 1 exaggerates it. No effect on the base model.",
   phases:
