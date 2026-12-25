@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="196" viewBox="0 0 1080 196" role="img" aria-labelledby="title">
+  <title id="title">Beat Saber mapper — audio to custom maps</title>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".3"><stop stop-color="#10151c"/><stop offset="1" stop-color="#102e32"/></linearGradient>
+    <linearGradient id="pulse"><stop stop-color="#75e4c1" stop-opacity="0"/><stop offset=".34" stop-color="#75e4c1"/><stop offset="1" stop-color="#75e4c1" stop-opacity=".15"/></linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#9bffed" opacity=".10"/></pattern>
+    <linearGradient id="red" x2=".4" y2="1"><stop stop-color="#ff8484"/><stop offset="1" stop-color="#e83d5d"/></linearGradient>
+    <linearGradient id="blue" x2=".4" y2="1"><stop stop-color="#7fd8ff"/><stop offset="1" stop-color="#377bef"/></linearGradient>
+    <g id="note"><rect x="-42" y="-36" width="84" height="84" rx="15" fill="#050c22" opacity=".5"/><rect x="-42" y="-42" width="84" height="84" rx="15" stroke="#fff" stroke-opacity=".36" stroke-width="2"/><path fill="#fff" d="M-26-23H26L0 1Z"/></g>
+  </defs>
+  <rect width="1080" height="196" rx="20" fill="url(#bg)"/>
+  <rect x="520" width="560" height="196" rx="20" fill="url(#grid)"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-weight="700">
+    <text x="48" y="71" fill="#80e1c2" font-size="18" letter-spacing="4">AUDIO TO CUSTOM MAPS</text>
+    <text x="45" y="142" fill="#f5fafc" font-size="64" letter-spacing="-2">Beat Saber mapper</text>
+  </g>
+  <path d="M574 98h47l10-14 9 28 11-50 12 74 12-54 10 25 12-9h12l10-18 9 40 11-88 12 133 9-61 10 13 9-19h67l12-19 12 43 11-75 13 101 12-68 10 18h65l13-26 10 50 11-39 11 15h54" fill="none" stroke="url(#pulse)" stroke-linejoin="round" stroke-width="4"/>
+  <use href="#note" fill="url(#red)" transform="translate(824 122) rotate(-15)"/>
+  <use href="#note" fill="url(#blue)" transform="translate(940 74) rotate(195)"/>
+</svg>
