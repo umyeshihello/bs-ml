@@ -26,7 +26,7 @@ const groups = {
   ],
   "Model & placement": [
     ["model", "Model", ["606K refined", "702K hybrid", "199K base", "FlowMapper"]],
-    ["style","Mapping style",["Mixed","Community","Ranked","inscolosus"]],
+    ["style","Mapping style",["Mixed","Challenge","Ranked"]],
     ["takes","Ranked takes",2,1,6,1],
     ["tp","Pattern temperature",0.9,0.05,5],
     ["tt","Pair temperature",1,0.05,5],
@@ -100,7 +100,7 @@ for (const [title, items] of Object.entries(groups)) {
       "<small>Beat snap uses fractions of a beat. Shift notes moves the grid.</small>",
     );
 }
-const worker = new Worker("worker.js?v=flow2");
+const worker = new Worker("worker.js?v=flow3");
 const flowOnly = new Set(['flowNps','style','takes','tp','tt','ear']);
 const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
 function syncControls(){

@@ -9,7 +9,7 @@ export async function loadFlow(load) {
     if (!r.ok) throw Error("Could not load " + name);
     return r;
   };
-  table = await (await fetchLocal("tables.json?v=flow2")).json();
+  table = await (await fetchLocal("tables.json?v=flow3")).json();
   sweep = new Uint8Array(await (await fetchLocal("sweeps.bin")).arrayBuffer());
   if (sweep.length !== 512 * 64 || table.pats.length !== 512)
     throw Error("Invalid pattern table");
@@ -447,9 +447,9 @@ function describe(notes) {
   return tensor(Float32Array.from(result), result.length / 25, 25);
 }
 export async function generateFlow(y, dur, bpm, m, run, status, rng) {
-  // Checkpoint IDs are stable: 3 was folded into Ranked, not reassigned.
+  // Checkpoint aliases: 4 folded into Challenge, 3 into Ranked.
   const src = new Map([
-    ["Mixed", 0], ["Community", 1], ["Ranked", 2], ["inscolosus", 4],
+    ["Mixed", 0], ["Challenge", 1], ["Ranked", 2],
   ]).get(m.style);
   if (src === undefined || !Number.isInteger(m.takes) || m.takes < 1 || m.takes > 6)
     throw Error("Check FlowMapper settings.");
