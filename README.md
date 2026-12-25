@@ -8,11 +8,11 @@ Reruns reuse the last Vorbis export and analysis audio in memory. The cache chec
 
 ## Model choice
 
-606K remains the default. 702K hybrid adds a learned 95,500-parameter timing correction using local dilated blocks and four-head attention over 5.12-second windows. The original backbone and placement head remain frozen. Trained on 1,610 charts; the first epoch was selected to keep default density near the previous model. Try Target NPS for direct density control. Only three songs were available for validation, so results may vary.
+FlowMapper is selected on page load and reset. The earlier models remain available under Model & placement. 702K hybrid adds a learned 95,500-parameter timing correction using local dilated blocks and four-head attention over 5.12-second windows. The original backbone and placement head remain frozen. Trained on 1,610 charts; the first epoch was selected to keep default density near the previous model. Try Target NPS for direct density control. Only three songs were available for validation, so results may vary.
 
-### FlowMapper (optional)
+### FlowMapper (default)
 
-Under **Model & placement → Model**, choose **FlowMapper**. The example preset is Mixed, 10 NPS, two ranked takes, seed 42, snap off. FlowMapper replaces Note threshold with FlowMapper NPS. It uses separate pattern, pair and double-evidence controls. One take runs faster and skips the quality scorer. More takes compete on style, not difficulty. Mapping style offers Mixed (all sources), Challenge (community and inscolosus maps), and Ranked (both ranked playlists). Each merged style weights its learned vectors by training chart count and pools the rhythm statistics. Style does not set difficulty.
+The default preset is Mixed, 10 NPS, two ranked takes, seed 42, snap off. FlowMapper replaces Note threshold with FlowMapper NPS. It uses separate pattern, pair and double-evidence controls. One take runs faster and skips the quality scorer. More takes compete on style, not difficulty. Mapping style offers Mixed (all sources), Challenge (community and inscolosus maps), and Ranked (both ranked playlists). Each merged style weights its learned vectors by training chart count and pools the rhythm statistics. Style does not set difficulty.
 
 The browser loads about 39 MB of extra weights. Audio stays local. The 24 kHz analysis uses the trained 5 ms encoder, a bidirectional event-count planner, a history-aware joint pattern decoder and the learned style scorer. Generation is slower than the earlier models. It budgets blocks across the whole recording, including simultaneous hits and stacks. Coarse snap can cap the count. If there are not enough distinct attacks, lower NPS or trim the lead-in and tail settings. Inspect results before playing. Browser resampling and seeded random draws differ from the Python version; expect similar style, not identical notes.
 

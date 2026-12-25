@@ -27,7 +27,7 @@ const explanations = {
   joint:
     "Higher values weaken the prediction that both hands should hit together. This can reduce doubles but also let more single hits through.",
   model:
-    "FlowMapper plans a full rhythm, supports stacks and ranks complete maps. Start at 10 NPS. 606K is the default, 702K adds timing attention, and 199K is fastest.",
+    "FlowMapper (default) plans the rhythm, supports stacks and ranks complete maps. Start at 10 NPS. 606K is lighter, 702K adds timing attention, and 199K is fastest.",
   flowNps:"Average blocks per second, including stacks. 10 matches the demo. Raise for denser maps. Coarse beat snap can limit the result.",
   style:"Mixed uses all sources. Challenge combines community and inscolosus maps. Ranked combines both ranked playlists. Style guides timing and patterns, not difficulty.",
   takes:"Generate this many versions and keep the one the style model prefers. Two matches the demo. One is faster and skips scoring.",

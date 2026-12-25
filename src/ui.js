@@ -25,7 +25,7 @@ const groups = {
     ["joint", "Joint weight", 7, 0.001],
   ],
   "Model & placement": [
-    ["model", "Model", ["606K refined", "702K hybrid", "199K base", "FlowMapper"]],
+    ["model", "Model", ["FlowMapper", "606K refined", "702K hybrid", "199K base"]],
     ["style","Mapping style",["Mixed","Challenge","Ranked"]],
     ["takes","Ranked takes",2,1,6,1],
     ["tp","Pattern temperature",0.9,0.05,5],
