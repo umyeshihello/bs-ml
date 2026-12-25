@@ -28,7 +28,7 @@ const groups = {
   "Model & placement": [
     ["model", "Model", ["FlowMapper v2", "FlowMapper", "606K refined", "702K hybrid", "199K base"]],
     ["style","Mapping style",["Mixed","Challenge","Ranked"]],
-    ["parity","Parity handling",["Strict","Smart","Unrestricted"]],
+    ["parity","Parity handling",["Strict","Stricter","Smart","Unrestricted"]],
     ["resets","Reset allowance",50,0,100,1],
     ["takes","Ranked takes",2,1,6,1],
     ["tp","Pattern temperature",0.9,0.05,5],
@@ -104,7 +104,7 @@ for (const [title, items] of Object.entries(groups)) {
     );
 }
 const isFlow = model => model === "FlowMapper v2" || model === "FlowMapper";
-const worker = new Worker("worker.js?v=fm2b");
+const worker = new Worker("worker.js?v=wrist1");
 const flowOnly = new Set(['flowNps','style','parity','resets','takes','tp','tt','ear']);
 const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
 const { multiple, quantity } = form.elements;

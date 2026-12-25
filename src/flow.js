@@ -467,7 +467,7 @@ async function generateFlow(y, dur, bpm, m, run, status, rng) {
   const src = new Map([
     ["Mixed", 0], ["Challenge", 1], ["Ranked", 2],
   ]).get(m.style);
-  if (!["Smart", "Strict", "Unrestricted"].includes(m.parity) ||
+  if (!["Strict", "Stricter", "Smart", "Unrestricted"].includes(m.parity) ||
       (m.parity === "Smart" && (!Number.isInteger(m.resets) || m.resets < 0 || m.resets > 100)) ||
       src === undefined || !Number.isInteger(m.takes) || m.takes < 1 || m.takes > 6)
     throw Error("Check FlowMapper settings.");

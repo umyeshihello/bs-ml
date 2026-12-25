@@ -13,7 +13,8 @@ export function pattern(notes) {
   if (arrow !== undefined && dx*dir[arrow][1] !== dy*dir[arrow][0]) return null;
   // Dot stacks can be oblique. Use the closest of the eight axes for parity.
   const axis = dir.findIndex(([x,y]) => x === Math.sign(dx) && y === Math.sign(dy));
-  return {a,b,arrow,axis};
+  const oblique = dx !== 0 && dy !== 0 && Math.abs(dx) !== Math.abs(dy);
+  return {a,b,arrow,axis,oblique};
 }
 
 function forward(dx, dy, d) {
@@ -24,7 +25,8 @@ function forward(dx, dy, d) {
 // Pure transition: only the chosen token advances the hand. A positive dot
 // product on this eight-way grid means identical or 45 degrees apart.
 export function assess(prev, pat, e, mode, allowance) {
-  if (!pat) return null;
+  // An oblique dot stack's rounded axis can hide a turn beyond 45°.
+  if (!pat || (mode === 'Stricter' && pat.oblique)) return null;
   const time = e.time, gap = prev ? time-prev.time : Infinity;
   const sweep = gap < .045-1e-9;
   const target = !prev ? 1 : sweep ? prev.d : opposite[prev.d];
@@ -37,6 +39,9 @@ export function assess(prev, pat, e, mode, allowance) {
     if (gap <= 0 || d !== prev.d || !forward(dx,dy,d)) return null;
     return {...prev, time, exit, sweep, cost:0, risk:0};
   }
+  // Opposite cuts need no wrist rotation. Of the turns Strict allows,
+  // perpendicular cuts require 90° rather than 0° or 45°.
+  if (mode === 'Stricter' && prev && dot(prev.d,d) === 0) return null;
   const travel = Math.sqrt(dx*dx + dy*dy);
   const reset = !!prev && dot(prev.d,d) > 0;
   // Dot tokens can become self-reinforcing under autoregressive sampling.
@@ -54,11 +59,14 @@ export function assess(prev, pat, e, mode, allowance) {
     cost += 2.4*(1-freedom) + risk;
   }
   const back = !prev || reset ? dir[d][1] > 0 : !prev.back;
+  // Several small turns can still wind past horizontal into a palm-up cut.
+  const inverted = dir[d][1]*(back ? 1 : -1) < 0;
+  if (mode === 'Stricter' && inverted) return null;
   if (prev && gap < .4) {
     // A quarter turn, a long reach or a twisted return is harder at speed.
     const urgency = Math.min(1, (.4-gap)/.27);
     const turn = dot(prev.d,d) === 0 ? .35 : 0;
-    const twist = dir[d][1]*(back ? 1 : -1) < 0 ? .3 : 0;
+    const twist = inverted ? .3 : 0;
     const strain = urgency*(turn + twist + .22*Math.max(0, travel-1.5));
     cost += strain;
     risk += strain;

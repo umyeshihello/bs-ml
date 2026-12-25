@@ -56,15 +56,19 @@ test('recovery, allowance, and repeated resets affect sampling',()=>{
   assert(reset.cost>tryCut(start,.5,down,'Smart',cue,100).cost);
   assert(reset.cost<tryCut(reset,1,down,'Smart',cue).cost);
 });
-test('shipped vocabulary leaves choices for all prior cut pairs and event sizes',()=>{
-  const {pats,legal}=JSON.parse(readFileSync(new URL('../flow/tables.json',import.meta.url)));
+for (const model of ['flow','flow-v2']) for (const mode of ['Strict','Stricter'])
+test(`${model} ${mode}: legal choices for every prior swing pair and event size`,()=>{
+  const {pats,legal}=JSON.parse(readFileSync(new URL(`../${model}/tables.json`,import.meta.url)));
   const used=new Set(legal.flat(2));
   const shapes=pats.map((p,i)=>used.has(i)?pattern(p):null);
   for(const i of used) if(i) assert(shapes[i]);
-  const masks=Array.from({length:8},(_,d)=>{
-    const prev=tryCut(null,0,pattern([[1,1,d]]));
-    return shapes.map((shape,i)=>!i||!!tryCut(prev,.1,shape));
-  });
+  const states=[null];
+  for(let d=0;d<8;d++) {
+    const prev=tryCut(null,0,pattern([[1,1,d]]),mode);
+    states.push(prev);
+    if(d===2 || d===3) states.push({...prev,back:true});
+  }
+  const masks=states.map(prev=>shapes.map((shape,i)=>!i||!!tryCut(prev,.1,shape,mode)));
   for(const left of masks) for(const right of masks) for(let n=1;n<=4;n++) {
     const [l,r]=legal[n];
     assert(l.some((id,k)=>left[id]&&right[r[k]]));
@@ -80,4 +84,36 @@ test('look ahead for a matching accent and penalize sharp local strain',()=>{
  const p=Float32Array.from(e.flatMap((x,i)=>i%3?[.2,.1,.02]:[.95,.8,.7]));
  const plan=cues(e,p);assert(plan[0].motif&&plan[0].accent);assert(!plan[1].accent);
  assert(riskPenalty([[0,0,1,1,1,0],[]])>riskPenalty([[0,0,0,0,0,0],[]]));
+});
+test('Stricter rejects quarter turns even after rests, not a 45° return',()=>{
+  for (const t of [.045,.2,5]) {
+    for (const d of [2,3]) {
+      const side=pattern([[1,1,d]]);
+      assert(tryCut(start,t,side,'Strict'));
+      assert.equal(tryCut(start,t,side,'Stricter'),null);
+    }
+    for (const d of [0,4,5]) assert(tryCut(start,t,pattern([[1,1,d]]),'Stricter'));
+    for (const d of [1,6,7]) assert(!tryCut(start,t,pattern([[1,1,d]]),'Stricter'));
+  }
+});
+test('Stricter stops gradual rolls into palm-up cuts in either direction',()=>{
+  for (const [diagonal,side,inverted] of [[4,3,6],[5,2,7]]) {
+    const cut=(prev,t,d,mode='Stricter')=>tryCut(prev,t,pattern([[1,1,d]]),mode);
+    const first=cut(start,.15,diagonal), edge=cut(first,.3,side);
+    assert(first && edge);
+    assert(cut(edge,.45,diagonal)); // unwind
+    assert(cut(edge,.45,inverted,'Strict'));
+    assert(!cut(edge,.45,inverted)); // another 45° would turn the palm up
+  }
+});
+test('Stricter checks dot axes without treating a sweep or stack as extra swings',()=>{
+  const tail=tryCut(start,.03,low,'Stricter');
+  assert(tail.sweep && tail.back===start.back);
+  const stack=tryCut(tail,.2,pattern([[0,0,8],[0,2,8]]),'Stricter');
+  assert(stack.back && stack.d===0);
+  const dot=tryCut(stack,.4,pattern([[0,1,8]]),'Stricter');
+  assert(!dot.back && dot.d===1);
+  assert(!tryCut(dot,.6,pattern([[0,0,8],[1,0,8]]),'Stricter'));
+  // A 2:1 dot stack needs more than 45° from vertical, not a true diagonal.
+  assert(!tryCut(dot,.6,pattern([[0,0,8],[2,1,8]]),'Stricter'));
 });
