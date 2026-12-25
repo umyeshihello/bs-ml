@@ -1,5 +1,6 @@
 import decode from "audio-decode";
-import { zipSync, strToU8 } from "fflate";
+import { zipSync, strToU8, deflateSync, inflateSync } from "fflate";
+import { mapStats, seedPicker } from "./batch.mjs";
 const $ = (s) => document.querySelector(s),
   form = $("form"),
   go = $("#go"),
@@ -105,10 +106,16 @@ for (const [title, items] of Object.entries(groups)) {
 const worker = new Worker("worker.js?v=parity1");
 const flowOnly = new Set(['flowNps','style','parity','resets','takes','tp','tt','ear']);
 const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
+const { multiple, quantity } = form.elements;
+const list = $("#mapList"), rows = $("#mapList tbody"), compare = $("#compare"), stop = $("#stopBatch");
+let batch = null;
 function syncControls(){
+  quantity.disabled = !multiple.checked;
+  quantity.closest('label').hidden = !multiple.checked;
+  go.textContent = multiple.checked ? 'Generate maps' : 'Generate map';
   const flow=form.elements.model.value==='FlowMapper';
   for(const field of form.querySelectorAll('#settings input,#settings select')){
-    const off=flow ? legacyOnly.has(field.name) || (field.name==='resets' && form.elements.parity.value!=='Smart') : flowOnly.has(field.name);
+    const off=field.name==='seed' ? multiple.checked : flow ? legacyOnly.has(field.name) || (field.name==='resets' && form.elements.parity.value!=='Smart') : flowOnly.has(field.name);
     field.closest('label').hidden=off;field.disabled=off;
   }
   $('#settings > p').textContent=flow?'Plans the note count, then ranks patterns. Slower, especially with more takes.':'Higher = fewer notes. Target NPS overrides this.';
@@ -116,7 +123,8 @@ function syncControls(){
 syncControls();
 form.elements.model.addEventListener('change',syncControls);
 form.elements.parity.addEventListener('change',syncControls);
-form.addEventListener('reset',()=>{form.elements.model.selectedIndex=0;form.elements.parity.selectedIndex=0;syncControls()});
+multiple.addEventListener('change',syncControls);
+form.addEventListener('reset',()=>{multiple.checked=false;form.elements.model.selectedIndex=0;form.elements.parity.selectedIndex=0;syncControls()});
 let runNumber = 0;
 // One in-memory entry, shared by all models. Only successful encodes are cached.
 let audioCache = null, pendingAudio = null, nextAudioId = 0;
@@ -128,6 +136,14 @@ let ready = false,
   meta,
   art;
 function clear() {
+  batch = null;
+  list.close();
+  rows.replaceChildren();
+  compare.hidden = true;
+  stop.hidden = true;
+  clearDownload();
+}
+function clearDownload() {
   window.clearPreview?.();
   if (save.href) URL.revokeObjectURL(save.href);
   save.hidden = true;
@@ -153,7 +169,11 @@ function busy(b) {
 function fail(e) {
   pendingAudio = null;
   console.error(e);
-  out.textContent = e.message || String(e);
+  const message = e.message || String(e);
+  if (batch?.running && batch.items.length) return finishBatch(message);
+  stop.hidden = true;
+  if (batch) batch.running = false;
+  out.textContent = message;
   if (ready) busy(false);
 }
 worker.onerror = fail;
@@ -166,7 +186,7 @@ worker.onmessage = ({ data: d }) => {
     return;
   }
   if (d.status) {
-    out.textContent = d.status;
+    out.textContent = batch?.running ? `Map ${batch.items.length+1}/${batch.total} · ${d.status}` : d.status;
     return;
   }
   try {
@@ -178,9 +198,30 @@ worker.onmessage = ({ data: d }) => {
     }
     if (!audio.ogg?.length) throw Error("Missing Vorbis audio.");
     audioCache = audio;
-    let { notes, bpm, dur, threshold } = d,
-      ogg = audio.ogg,
-      m = meta,
+    const { notes, bpm, dur, threshold } = d;
+    const chart = strToU8(JSON.stringify({
+      _version: "2.0.0", _notes: notes, _events: [], _obstacles: [],
+    }));
+    const item = {seed:meta.seed, run:++runNumber, bpm, dur};
+    if (batch) {
+      // Keep only compressed chart data per seed. Audio and artwork stay shared.
+      item.chart = deflateSync(chart);
+      item.stats = mapStats(notes, bpm, meta.njs);
+      batch.items.push(item);
+      if (batch.stopping || batch.items.length === batch.total) return finishBatch();
+      meta.seed = batch.next();
+      out.textContent = `Map ${batch.items.length+1}/${batch.total}…`;
+      return sendAudio(meta, audio);
+    }
+    out.textContent = `${notes.length} notes · ${(notes.length / dur).toFixed(2)} NPS · ${bpm} BPM · ` + (threshold==null?'FlowMapper':`threshold ${threshold.toFixed(4)}`);
+    busy(false);
+    openMap(item, chart);
+  } catch (e) {
+    fail(e);
+  }
+};
+function openMap({seed, run, bpm, dur}, chart) {
+    const m = meta, ogg = audioCache.ogg,
       f = m.diff + "Standard.dat",
       start = Math.min(m.preview, dur - 0.1);
     let info = {
@@ -217,27 +258,62 @@ worker.onmessage = ({ data: d }) => {
     let json = (x) => strToU8(JSON.stringify(x));
     let zip = zipSync({
       "Info.dat": json(info),
-      [f]: json({
-        _version: "2.0.0",
-        _notes: notes,
-        _events: [],
-        _obstacles: [],
-      }),
+      [f]: chart,
       "song.egg": [ogg, { level: 0 }],
       "cover.png": art,
     });
     save.href = URL.createObjectURL(
       new Blob([zip], { type: "application/zip" }),
     );
-    const run = ++runNumber;
-    save.download = m.title.replace(/[^\w .-]/g, "_").slice(0, 120) + `-run${run}-seed${m.seed}.zip`;
-    save.hidden = false;
-    out.textContent = `${notes.length} notes · ${(notes.length / dur).toFixed(2)} NPS · ${bpm} BPM · ` + (threshold==null?'FlowMapper':`threshold ${threshold.toFixed(4)}`);
-    busy(false);
-    window.previewMap?.(zip,save.download,save.href,`Run ${run} · Seed ${m.seed}`);
-  } catch (e) {
-    fail(e);
+    save.download = m.title.replace(/[^\w .-]/g, "_").slice(0, 120) + `-run${run}-seed${seed}.zip`;
+    save.hidden = !!batch;
+    window.previewMap?.(zip,save.download,save.href,`Run ${run} · Seed ${seed}`);
+    if (batch) $("#reopen").hidden = true;
+}
+
+const pct = value => (100*value).toFixed(2) + "%";
+function finishBatch(error = "") {
+  const { items, total } = batch;
+  batch.running = false;
+  stop.hidden = true;
+  busy(false);
+  out.textContent = `${items.length}/${total} maps ready`;
+  $("#batchInfo").textContent = `${meta.title} · ${meta.model} · ${out.textContent}` + (error ? ` · ${error}` : "");
+  const labels = [...list.querySelectorAll("th")].map(th => th.textContent);
+  for (const [index, item] of items.entries()) {
+    const row = rows.insertRow(), s = item.stats;
+    const ratio = s.ratio == null ? "—" : s.ratio === Infinity ? "∞" : s.ratio.toFixed(2);
+    [item.seed, pct(s.linear), pct(s.multi), ratio, pct(s.top), pct(s.middle), pct(s.bottom)].forEach((value, k) => {
+      const cell = row.insertCell();
+      cell.dataset.label = labels[k];
+      cell.textContent = value;
+    });
+    const play = row.insertCell().appendChild(document.createElement("button"));
+    play.type = "button";
+    play.className = "playMap";
+    play.setAttribute("aria-label", `Play map ${index+1}, seed ${item.seed}`);
+    play.onclick = () => {
+      try {
+        rows.querySelector(".selected")?.classList.remove("selected");
+        row.classList.add("selected");
+        clearDownload();
+        openMap(item, inflateSync(item.chart));
+      } catch (e) {
+        $("#batchInfo").textContent = `Could not preview seed ${item.seed}: ${e.message}`;
+      }
+    };
   }
+  compare.hidden = false;
+  list.showModal();
+  list.querySelector(".resultsWrap").scrollTop = 0;
+}
+compare.onclick = () => list.showModal();
+$("#closeMaps").onclick = () => list.close();
+list.onclose = () => { if (batch && !batch.running) clearDownload(); };
+stop.onclick = () => {
+  batch.stopping = true;
+  stop.textContent = "Stopping…";
+  stop.disabled = true;
 };
 async function cover(file) {
   let c = document.createElement("canvas");
@@ -295,7 +371,17 @@ form.onsubmit = async (e) => {
     if (!m.bpm && m.low > m.high) throw Error("Check auto BPM range.");
     if (m.bpm && m.bpm < 1)
       throw Error("Enter 0 for automatic BPM or at least 1.");
+    if (multiple.checked) {
+      if (!Number.isInteger(m.quantity) || m.quantity < 1 || m.quantity > +quantity.max)
+        throw Error(`Choose a whole number of maps from 1 to ${quantity.max}.`);
+      batch = {running:true, items:[], total:m.quantity, next:seedPicker(m.model === "FlowMapper" ? m.takes : 1)};
+      m.seed = batch.next();
+    }
     busy(true);
+    if (batch && batch.total > 1) {
+      stop.textContent = "Stop after this map";
+      stop.hidden = stop.disabled = false;
+    }
     out.textContent = "Checking audio…";
     m.title = m.title.trim() || file.name.replace(/\.[^.]+$/, "") || "Map";
     art = await cover(m.cover);

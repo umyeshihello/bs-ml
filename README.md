@@ -6,6 +6,15 @@ Choose a local recording you have permission to use. Generate map, then Download
 
 Reruns reuse the last Vorbis export and analysis audio in memory. The cache checks file contents on HTTPS and localhost (file selection on plain HTTP), sample rate, channel count, gain and quality. FlowMapper also reuses the last recording’s mel features and encoder outputs. Changing style or NPS only reruns the small conditioning head before planning. Vorbis quality changes re-encode without repeating the listening pass. Other audio export changes invalidate both caches. Changing mapping options, cover or metadata does not re-encode audio. Reset or reload to clear the cache. No recording is written to browser storage.
 
+## Compare random seeds
+
+**Generate multiple maps** is off by default. Turn it on and choose a whole number of maps (1–1,000). Each uses the current settings and a fresh random seed. FlowMapper runs the selected number of ranked takes for each seed. This can take a while; **Stop after this map** keeps the completed results. The browser shares the audio and keeps compressed charts in memory, not a ZIP per map.
+
+Play opens that row in the same ChroViewer with fullscreen and Download ZIP. Close the preview to compare another, or use View maps to reopen the list. Changing settings, generating again, resetting or reloading clears the list. To repeat a result, save the seed and use it in single-map mode with the same file, browser and settings.
+
+- Red / Blue divides red blocks by blue blocks (1.00 = balanced; ∞ = only red). Top, Middle and Bottom are shares of all colored blocks.
+- Linearity and multi-hits are local estimates of the [Replayer stats](https://github.com/BeatLeader/BeatLeader-Replayer/blob/1544206c7ed43ce70ebc6ad365831545100633ad/crates/bsr-shell-library/src/cards/map_stats.rs#L232). Both use swings, not blocks, as the denominator. Following [BeatLeader’s analyzer](https://github.com/BeatLeader/beatleader-analyzer/tree/9f6e6f12473298b5093917e7f1b6af8d6eab12e7/beatleader-analyzer/BeatmapScanner), group each hand separately using timing, jump speed, direction and spacing. Multi-hits cut several blocks in one swing, not a simultaneous red and blue pair. Linearity measures runs of reversing swings along the same line within 22.5°. Mapped arrows and inferred dot directions stand in for the server’s full swing and parity processing, so values may differ from BeatLeader. No song or chart is sent to BeatLeader.
+
 ## Model choice
 
 FlowMapper is selected on page load and reset. The earlier models remain available under Model & placement. 702K hybrid adds a learned 95,500-parameter timing correction using local dilated blocks and four-head attention over 5.12-second windows. The original backbone and placement head remain frozen. Trained on 1,610 charts; the first epoch was selected to keep default density near the previous model. Try Target NPS for direct density control. Only three songs were available for validation, so results may vary.

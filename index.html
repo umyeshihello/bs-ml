@@ -372,6 +372,45 @@
         display: none;
       }
     }
+    .batchControls, .batchControls label { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0; }
+    .batchControls label { cursor:pointer; white-space:nowrap; }
+    .batchControls input[type=checkbox] { width:17px; height:17px; min-height:0; margin:0; cursor:pointer; }
+    .batchControls input[type=number] { width:76px; }
+    .batchControls label + label { margin-left:6px; }
+    #go, #compare, #stopBatch, #reopen { white-space:nowrap; }
+    #compare { color:#93edce; border-color:#488676; }
+    #mapList { padding:18px 20px; max-height:92dvh; overflow:auto; }
+    #mapList header { margin:0; }
+    #batchTitle { font-size:20px; }
+    #batchInfo { margin:4px 0 16px; color:#b0c1bd; font-size:14px; overflow-wrap:anywhere; }
+    .resultsWrap { max-height:55dvh; overflow:auto; border:1px solid #36413f; border-radius:7px; margin-bottom:12px; }
+    #mapList table { border-collapse:separate; border-spacing:0; width:100%; font-variant-numeric:tabular-nums; font-size:14px; }
+    #mapList th, #mapList td { padding:8px 12px; text-align:right; white-space:nowrap; }
+    #mapList th { background:#222b2a; position:sticky; top:0; z-index:1; font-size:13px; color:#c9d7d4; padding-block:12px; }
+    #mapList :is(th,td):first-child { text-align:left; }
+    #mapList :is(th,td):last-child { text-align:center; width:65px; }
+    #mapList td { border-top:1px solid #2d3534; }
+    #mapList tbody tr:nth-child(odd) { background:#181e1e; }
+    #mapList tbody tr:is(:hover,:focus-within,.selected) { background:#203630; }
+    #mapList .red { color:#ff9b9f; } #mapList .blue { color:#8ccfff; }
+    #mapList .playMap { background:#80e1c2; border:0; color:#10211e; padding:0; min-width:40px; min-height:32px; display:inline-grid; place-items:center; }
+    #mapList .playMap::after { content:""; border-block:6px solid transparent; border-left:10px solid currentColor; margin-left:2px; }
+    #mapList p { margin:5px 0 0; line-height:1.45; font-size:13px; }
+    @media (min-width:1000px) and (max-width:1170px) {
+      footer { gap:7px; } footer :is(button,a) { padding-inline:9px; }
+    }
+    @media (max-width:810px) {
+      #mapList { padding:12px; }
+      .resultsWrap { border:0; border-radius:0; }
+      #mapList thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+      #mapList :is(table,tbody) { display:block; }
+      #mapList tbody tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:center; padding:10px; border:1px solid #36413f; border-radius:6px; margin-bottom:8px; gap:10px 4px; }
+      #mapList tbody td { display:block; padding:0; border:none; text-align:left; }
+      #mapList td:first-child { grid-column:1/3; font-weight:bold; }
+      #mapList tbody td:last-child { grid-area:1/3; justify-self:end; width:auto; }
+      #mapList .playMap { min-width:46px; min-height:38px; }
+      #mapList td[data-label]::before { content:attr(data-label); display:block; font-size:12px; color:#afc0bd; font-weight:normal; }
+    }
   </style>
   <h1>Beat Saber mapper</h1>
   <p>Runs in your browser. Nothing gets uploaded.</p>
@@ -387,6 +426,12 @@
     <footer>
       <button id="go" disabled>Generate map</button>
       <button type="reset">Reset</button>
+      <div class="batchControls">
+        <label><input name="multiple" type="checkbox" />Generate multiple maps</label>
+        <label hidden>Count<input name="quantity" type="number" value="5" min="1" max="1000" step="1" required disabled /></label>
+      </div>
+      <button id="stopBatch" type="button" hidden>Stop after this map</button>
+      <button id="compare" type="button" hidden>View maps</button>
 
       <output>Loading local model…</output
       ><button id="reopen" type="button" hidden>Preview</button
@@ -402,6 +447,18 @@
       </header>
       <canvas></canvas><audio controls></audio><small></small>
     </div>
+  </dialog>
+  <dialog id="mapList" aria-labelledby="batchTitle">
+    <header><strong id="batchTitle">Compare maps</strong><button type="button" id="closeMaps">Close</button></header>
+    <div id="batchInfo"></div>
+    <div class="resultsWrap">
+      <table aria-label="Map statistics">
+        <thead><tr><th scope="col">Seed</th><th scope="col">Linearity</th><th scope="col">Multi-hits</th><th scope="col"><span class="red">Red</span> / <span class="blue">Blue</span></th><th scope="col">Top</th><th scope="col">Middle</th><th scope="col">Bottom</th><th scope="col">Play</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p>Linearity and multi-hits are estimates: swings back along the same line and swings cutting several notes. Red / Blue is 1.00 for an even split.</p>
+    <p>Play opens ChroViewer with Download ZIP. Changing settings or generating again clears this list.</p>
   </dialog>
   <script>
     (() => {
@@ -439,8 +496,8 @@
     })();
   </script>
   <script src="viewer.js?v=nps1"></script>
-  <script src="app.js?v=parity1"></script>
-  <script src="help.js?v=pairtips1"></script>
+  <script src="app.js?v=batch1"></script>
+  <script src="help.js?v=batch1"></script>
   <script>
     const wide = matchMedia("(min-width:1000px)");
     function arrange() {

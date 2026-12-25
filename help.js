@@ -40,6 +40,8 @@ const explanations = {
     "How much the second timing pass changes the base predictions. 0 uses base timing, 1 applies the full correction. Above 1 exaggerates it. No effect on the base model.",
   phases:
     "Averages predictions made with different frame alignments. 4 takes longer but reduces sensitivity to frame boundaries. 1 is fastest.",
+  multiple: "Generate several maps with the same song and settings. Each gets a different random seed. Compare the results, then open any map to preview or download it.",
+  quantity: "How many maps to keep. Enter a whole number from 1 to 1000. Ranked takes runs separately for each map, so larger batches take longer.",
   seed: "Change this to reroll hand choices, positions and arrows. It won’t change hit times or note count. Keep the same seed to compare other settings.",
   temp: "Lower values favor the most likely arrow. Higher values give more unusual cut directions. This can also affect later placements, not the timing.",
   pos: "Lower values favor familiar block positions. Higher values spread choices across more cells and can produce wider reaches.",
