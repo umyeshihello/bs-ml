@@ -27,9 +27,9 @@ const explanations = {
   joint:
     "Higher values weaken the prediction that both hands should hit together. This can reduce doubles but also let more single hits through.",
   model:
-    "FlowMapper (default) plans the rhythm, supports stacks and ranks complete maps. Start at 10 NPS. 606K is lighter, 702K adds timing attention, and 199K is fastest.",
+    "FlowMapper v2 (default) learns from more Challenge maps. Both versions plan rhythm, support stacks and rank takes. Start at 10 NPS. 606K is lighter, 702K adds timing attention, and 199K is fastest.",
   flowNps:"Average blocks per second, including stacks. 10 matches the demo. Raise for denser maps. Coarse beat snap can limit the result.",
-  style:"Mixed uses all sources. Challenge combines community and inscolosus maps. Ranked combines both ranked playlists. Style guides timing and patterns, not difficulty.",
+  style:"Mixed uses all sources. Challenge includes the community and inscolosus maps, plus the new playlist in v2. Ranked combines both ranked playlists. Style guides timing and patterns, not difficulty.",
   parity:"Smart guards against surprise same-hand repeats but allows cued resets. Strict blocks separate swings within 45° even after rests. Unrestricted restores the original decoder. Stacks and rapid aligned sweeps count as one swing.",
   resets:"Smart only. Higher values allow more resets after breaks or on repeated accents. Zero blocks them. This is a preference, not a percentage of notes.",
   takes:"Generate this many versions and keep the highest score. Smart and Strict also consider awkward local transitions. One skips ranking, not the swing checks.",

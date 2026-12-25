@@ -26,7 +26,7 @@ const groups = {
     ["joint", "Joint weight", 7, 0.001],
   ],
   "Model & placement": [
-    ["model", "Model", ["FlowMapper", "606K refined", "702K hybrid", "199K base"]],
+    ["model", "Model", ["FlowMapper v2", "FlowMapper", "606K refined", "702K hybrid", "199K base"]],
     ["style","Mapping style",["Mixed","Challenge","Ranked"]],
     ["parity","Parity handling",["Smart","Strict","Unrestricted"]],
     ["resets","Reset allowance",50,0,100,1],
@@ -103,7 +103,8 @@ for (const [title, items] of Object.entries(groups)) {
       "<small>Beat snap uses fractions of a beat. Shift notes moves the grid.</small>",
     );
 }
-const worker = new Worker("worker.js?v=parity1");
+const isFlow = model => model === "FlowMapper v2" || model === "FlowMapper";
+const worker = new Worker("worker.js?v=fm2a");
 const flowOnly = new Set(['flowNps','style','parity','resets','takes','tp','tt','ear']);
 const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
 const { multiple, quantity } = form.elements;
@@ -113,7 +114,7 @@ function syncControls(){
   quantity.disabled = !multiple.checked;
   quantity.closest('label').hidden = !multiple.checked;
   go.textContent = multiple.checked ? 'Generate maps' : 'Generate map';
-  const flow=form.elements.model.value==='FlowMapper';
+  const flow=isFlow(form.elements.model.value);
   for(const field of form.querySelectorAll('#settings input,#settings select')){
     const off=field.name==='seed' ? multiple.checked : flow ? legacyOnly.has(field.name) || (field.name==='resets' && form.elements.parity.value!=='Smart') : flowOnly.has(field.name);
     field.closest('label').hidden=off;field.disabled=off;
@@ -213,7 +214,7 @@ worker.onmessage = ({ data: d }) => {
       out.textContent = `Map ${batch.items.length+1}/${batch.total}…`;
       return sendAudio(meta, audio);
     }
-    out.textContent = `${notes.length} notes · ${(notes.length / dur).toFixed(2)} NPS · ${bpm} BPM · ` + (threshold==null?'FlowMapper':`threshold ${threshold.toFixed(4)}`);
+    out.textContent = `${notes.length} notes · ${(notes.length / dur).toFixed(2)} NPS · ${bpm} BPM · ` + (threshold==null?meta.model:`threshold ${threshold.toFixed(4)}`);
     busy(false);
     openMap(item, chart);
   } catch (e) {
@@ -354,7 +355,7 @@ function sendAudio(m, audio, channels = []) {
   pendingAudio = audio;
   // Transferring the cached arrays themselves would detach them after one run.
   const mono = audio.mono.slice();
-  const y24 = m.model === "FlowMapper" ? audio.y24.slice() : null;
+  const y24 = isFlow(m.model) ? audio.y24.slice() : null;
   worker.postMessage(
     { m, mono, channels, y24, dur: audio.dur, audioId: audio.id },
     [mono, ...channels, y24].filter(Boolean).map((x) => x.buffer),
@@ -374,7 +375,7 @@ form.onsubmit = async (e) => {
     if (multiple.checked) {
       if (!Number.isInteger(m.quantity) || m.quantity < 1 || m.quantity > +quantity.max)
         throw Error(`Choose a whole number of maps from 1 to ${quantity.max}.`);
-      batch = {running:true, items:[], total:m.quantity, next:seedPicker(m.model === "FlowMapper" ? m.takes : 1)};
+      batch = {running:true, items:[], total:m.quantity, next:seedPicker(isFlow(m.model) ? m.takes : 1)};
       m.seed = batch.next();
     }
     busy(true);
@@ -399,7 +400,7 @@ form.onsubmit = async (e) => {
     const settings = JSON.stringify([rate, ch, m.gain]);
     if (audioCache?.source !== source || audioCache.settings !== settings)
       audioCache = null;
-    const flow = m.model === "FlowMapper";
+    const flow = isFlow(m.model);
     const reuseOgg = audioCache && audioCache.quality === m.quality;
     if (reuseOgg && (!flow || audioCache.y24)) {
       out.textContent = "Reusing audio…";

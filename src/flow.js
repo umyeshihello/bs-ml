@@ -3,10 +3,11 @@ import { pattern, assess, cues, riskPenalty } from "./parity.mjs";
 import { FFTR } from "kissfft-js";
 const F = (n) => new Float32Array(n),
   tensor = (x, ...dims) => new ort.Tensor("float32", x, dims);
-let nets, table, sweep, shapes;
-export async function loadFlow(load) {
+// Each version owns its weights, planning tables and last recording.
+export async function loadFlow(load, dir) {
+  let nets, table, sweep, shapes;
   const fetchLocal = async (name) => {
-    let r = await fetch("flow/" + name);
+    let r = await fetch(dir + "/" + name);
     if (!r.ok) throw Error("Could not load " + name);
     return r;
   };
@@ -18,8 +19,8 @@ export async function loadFlow(load) {
   shapes = table.pats.map((p,i) => used.has(i) ? pattern(p) : null);
   nets = {};
   for (const key of ["encoder", "condition", "step", "right", "plan", "judge"])
-    nets[key] = await load("flow/" + key);
-}
+    nets[key] = await load(dir + "/" + key);
+
 function median(a) {
   a.sort((l, r) => l - r);
   return (a[a.length >> 1] + a[(a.length - 1) >> 1]) / 2;
@@ -64,7 +65,7 @@ function mel(y) {
 // Only the current recording lives in the worker. The UI assigns a fresh
 // ID whenever the input bytes or PCM conversion change, but not for bitrate.
 let listening;
-export function clearListening() {
+function clearListening() {
   listening = undefined;
 }
 async function listen(y, run, status) {
@@ -461,7 +462,7 @@ function describe(notes) {
   }
   return tensor(Float32Array.from(result), result.length / 25, 25);
 }
-export async function generateFlow(y, dur, bpm, m, run, status, rng) {
+async function generateFlow(y, dur, bpm, m, run, status, rng) {
   // Checkpoint aliases: 4 folded into Challenge, 3 into Ranked.
   const src = new Map([
     ["Mixed", 0], ["Challenge", 1], ["Ranked", 2],
@@ -507,4 +508,6 @@ export async function generateFlow(y, dur, bpm, m, run, status, rng) {
   )
     throw Error("FlowMapper validation failed.");
   return best;
+}
+  return { generateFlow, clearListening };
 }

@@ -1,10 +1,12 @@
-import { clearListening, generateFlow, loadFlow } from "./flow.js";
+import { loadFlow } from "./flow.js";
 import { FFTR } from "kissfft-js";
 import { encoder as Encoder } from "vorbis-encoder-js";
 importScripts("ort.wasm.min.js");
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = new URL(".", location.href).href;
-let base, refine, hybrid, head, policy, flowError;
+let base, refine, hybrid, head, policy;
+const versions = new Map([["FlowMapper v2", "flow-v2"], ["FlowMapper", "flow"]]);
+const flows = new Map(), flowErrors = new Map();
 const fail = (e) => postMessage({ error: e.message || String(e) }),
   status = (status) => postMessage({ status }),
   F = (n) => new Float32Array(n),
@@ -12,18 +14,28 @@ const fail = (e) => postMessage({ error: e.message || String(e) }),
   hann = (n, d) =>
     F(n).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / d));
 (async () => {
-  let load = (name) =>
-    ort.InferenceSession.create(name + ".onnx" + (name === "flow/encoder" || name === "flow/condition" ? "?v=listen1" : name.startsWith("flow/") ? "?v=flow3" : ""), {
+  const load = (name) => {
+    const version = name.startsWith("flow-v2/") ? "?v=fm2a"
+      : name === "flow/encoder" || name === "flow/condition" ? "?v=listen1"
+      : name.startsWith("flow/") ? "?v=flow3" : "";
+    return ort.InferenceSession.create(name + ".onnx" + version, {
       executionProviders: ["wasm"],
     });
+  };
   base = await load("base");
   refine = await load("refine");
   hybrid = await load("hybrid");
   head = await load("head");
   policy = await (await fetch("policy.json")).json();
-  status('Loading FlowMapper · 39 MB…');
-  try {await loadFlow(load)} catch(e){flowError='FlowMapper did not load. Reconnect and refresh. '+e.message}
-  postMessage({ ready: true, flowError });
+  for (const [label, dir] of versions) {
+    status(`Loading ${label}…`);
+    try {
+      flows.set(label, await loadFlow(load, dir));
+    } catch (e) {
+      flowErrors.set(label, `${label} did not load. Reconnect and refresh. ${e.message}`);
+    }
+  }
+  postMessage({ ready: true, flowError: [...flowErrors.values()].join(" ") });
 })().catch(fail);
 async function run(net, ...inputs) {
   let result = await net.run(
@@ -353,7 +365,7 @@ async function render(latent, events, beat, m) {
 let lastAudioId;
 self.onmessage = async ({ data: { mono, channels, m, y24, dur, audioId, resetAudio } }) => {
   if (resetAudio || !audioId || audioId !== lastAudioId) {
-    clearListening();
+    for (const flow of flows.values()) flow.clearListening();
     lastAudioId = audioId;
   }
   if (resetAudio) return;
@@ -361,10 +373,10 @@ self.onmessage = async ({ data: { mono, channels, m, y24, dur, audioId, resetAud
     if (!mono.some((x) => Math.abs(x) > 1e-5))
       throw Error("No audible signal.");
     let notes, threshold=null;
-    const flow=m.model==='FlowMapper', x=flow&&m.bpm?null:features(mono), bpm=m.bpm||tempo(x,m);
+    const flow=versions.has(m.model), x=flow&&m.bpm?null:features(mono), bpm=m.bpm||tempo(x,m);
     if(flow){
-      if(flowError)throw Error(flowError);
-      notes=await generateFlow(y24,dur,bpm,m,run,status,rng);
+      if(flowErrors.has(m.model))throw Error(flowErrors.get(m.model));
+      notes=await flows.get(m.model).generateFlow(y24,dur,bpm,m,run,status,rng);
     } else {
       const {p,latent}=await infer(x,m), selection=picks(p,dur,m,bpm);
       threshold=selection.threshold;
