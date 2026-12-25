@@ -4,6 +4,8 @@ Static GitHub Pages app. No backend, telemetry or runtime CDN. Serve this folder
 
 Choose a local recording you have permission to use. Generate map, then Download ZIP. Extract into a new CustomLevels subfolder. Inspect before playing: AI challenge patterns can be impractical; no alternation rules. One Standard difficulty, no lights or obstacles. Exact simultaneous cell overlaps are prohibited.
 
+Reruns reuse the last Vorbis export and analysis audio in memory. The cache checks file contents on HTTPS and localhost (file selection on plain HTTP), sample rate, channel count, gain and quality. Changing mapping options, cover or metadata does not re-encode audio. Reset or reload to clear the cache. No recording is written to browser storage.
+
 ## Model choice
 
 606K remains the default. 702K hybrid adds a learned 95,500-parameter timing correction using local dilated blocks and four-head attention over 5.12-second windows. The original backbone and placement head remain frozen. Trained on 1,610 charts; the first epoch was selected to keep default density near the previous model. Try Target NPS for direct density control. Only three songs were available for validation, so results may vary.

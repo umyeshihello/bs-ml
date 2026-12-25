@@ -1,6 +1,6 @@
 const explanations = {
   audio:
-    "Choose the recording to map. It stays on this device. The ZIP includes a Vorbis copy, not the original file.",
+    "Audio stays on this device. Reruns reuse the Vorbis copy until you change the audio or export settings, reset, or reload.",
   threshold:
     "Raise this to skip weaker hits and get fewer notes. Try 0.25 if 0.20 feels crowded. Ignored when Target NPS is above zero.",
   grid: "Off keeps the model’s timing. 1/4 snaps hits to quarter-beat steps (125 ms at 120 BPM). 1/3 and 1/6 give triplets. The strongest hit wins each slot, so coarse grids can lower NPS.",

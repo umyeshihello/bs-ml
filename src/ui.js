@@ -100,7 +100,7 @@ for (const [title, items] of Object.entries(groups)) {
       "<small>Beat snap uses fractions of a beat. Shift notes moves the grid.</small>",
     );
 }
-const worker = new Worker("worker.js?v=flow3");
+const worker = new Worker("worker.js?v=audio1");
 const flowOnly = new Set(['flowNps','style','takes','tp','tt','ear']);
 const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
 function syncControls(){
@@ -115,6 +115,9 @@ syncControls();
 form.elements.model.addEventListener('change',syncControls);
 form.addEventListener('reset',()=>{form.elements.model.selectedIndex=0;syncControls()});
 let runNumber = 0;
+// One in-memory entry, shared by all models. Only successful encodes are cached.
+let audioCache = null, pendingAudio = null;
+form.addEventListener("reset", () => { audioCache = null; });
 let ready = false,
   meta,
   art;
@@ -142,6 +145,7 @@ function busy(b) {
   if (!b) syncControls();
 }
 function fail(e) {
+  pendingAudio = null;
   console.error(e);
   out.textContent = e.message || String(e);
   if (ready) busy(false);
@@ -160,7 +164,13 @@ worker.onmessage = ({ data: d }) => {
     return;
   }
   try {
-    let { notes, bpm, dur, ogg, threshold } = d,
+    const audio = pendingAudio;
+    pendingAudio = null;
+    if (d.ogg) audio.ogg = d.ogg;
+    if (!audio.ogg?.length) throw Error("Missing Vorbis audio.");
+    audioCache = audio;
+    let { notes, bpm, dur, threshold } = d,
+      ogg = audio.ogg,
       m = meta,
       f = m.diff + "Standard.dat",
       start = Math.min(m.preview, dur - 0.1);
@@ -255,6 +265,16 @@ async function cover(file) {
     await (await new Promise((r) => c.toBlob(r))).arrayBuffer(),
   );
 }
+function sendAudio(m, audio, channels = []) {
+  pendingAudio = audio;
+  // Transferring the cached arrays themselves would detach them after one run.
+  const mono = audio.mono.slice();
+  const y24 = m.model === "FlowMapper" ? audio.y24.slice() : null;
+  worker.postMessage(
+    { m, mono, channels, y24, dur: audio.dur },
+    [mono, ...channels, y24].filter(Boolean).map((x) => x.buffer),
+  );
+}
 form.onsubmit = async (e) => {
   e.preventDefault();
   clear();
@@ -267,7 +287,7 @@ form.onsubmit = async (e) => {
     if (m.bpm && m.bpm < 1)
       throw Error("Enter 0 for automatic BPM or at least 1.");
     busy(true);
-    out.textContent = "Decoding…";
+    out.textContent = "Checking audio…";
     m.title = m.title.trim() || file.name.replace(/\.[^.]+$/, "") || "Map";
     art = await cover(m.cover);
     delete m.cover;
@@ -275,6 +295,20 @@ form.onsubmit = async (e) => {
       buf,
       rate = +m.rate,
       ch = m.channels === "Mono" ? 1 : 2;
+    // Never key by filename, size or mtime. On non-secure origins the browser's
+    // immutable File object still distinguishes a new selection from a rerun.
+    const source = crypto.subtle
+      ? new Uint8Array(await crypto.subtle.digest("SHA-256", raw)).join(":")
+      : file;
+    const settings = JSON.stringify([rate, ch, m.gain, m.quality]);
+    if (audioCache?.source !== source || audioCache.settings !== settings)
+      audioCache = null;
+    const flow = m.model === "FlowMapper";
+    if (audioCache && (!flow || audioCache.y24)) {
+      out.textContent = "Reusing audio…";
+      return sendAudio(m, audioCache);
+    }
+    out.textContent = "Decoding…";
     try {
       buf = await new OfflineAudioContext(ch, 1, rate).decodeAudioData(
         raw.slice(0),
@@ -303,16 +337,17 @@ form.onsubmit = async (e) => {
       src.start();
       return ctx.startRendering();
     }
-    let song = await convert(buf, ch, rate, 10 ** (m.gain / 20)),
-      mono = (await convert(song, 1, 16000, 1)).getChannelData(0).slice(),
-      channels = Array.from({ length: ch }, (_, i) =>
-        song.getChannelData(i).slice(),
-      );
-    const y24=m.model==='FlowMapper'?(await convert(song,1,24000,1)).getChannelData(0).slice():null;
-    worker.postMessage(
-      { m, mono, channels, y24 },
-      [mono, ...channels,y24].filter(Boolean).map((x) => x.buffer),
+    const song = await convert(buf, ch, rate, 10 ** (m.gain / 20));
+    // A first switch to FlowMapper needs 24 kHz analysis, not a new export.
+    const audio = audioCache || {
+      source, settings, dur: song.length / rate,
+      mono: (await convert(song, 1, 16000, 1)).getChannelData(0).slice(),
+    };
+    if (flow) audio.y24 = (await convert(song, 1, 24000, 1)).getChannelData(0).slice();
+    const channels = audio.ogg ? [] : Array.from({ length: ch }, (_, i) =>
+      song.getChannelData(i).slice(),
     );
+    sendAudio(m, audio, channels);
   } catch (e) {
     fail(e);
   }

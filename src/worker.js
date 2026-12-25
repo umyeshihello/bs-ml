@@ -350,11 +350,11 @@ async function render(latent, events, beat, m) {
   }
   return notes;
 }
-self.onmessage = async ({ data: { mono, channels, m, y24 } }) => {
+self.onmessage = async ({ data: { mono, channels, m, y24, dur } }) => {
   try {
     if (!mono.some((x) => Math.abs(x) > 1e-5))
       throw Error("No audible signal.");
-    let dur = channels[0].length / +m.rate, notes, threshold=null;
+    let notes, threshold=null;
     const flow=m.model==='FlowMapper', x=flow&&m.bpm?null:features(mono), bpm=m.bpm||tempo(x,m);
     if(flow){
       if(flowError)throw Error(flowError);
@@ -365,6 +365,10 @@ self.onmessage = async ({ data: { mono, channels, m, y24 } }) => {
       if (!selection.events.length) throw Error("No notes found. Lower the threshold or shorten the gaps.");
       status("Placing blocks…");
       notes=await render(latent,selection.events,selection.beat,m);
+    }
+    if (!channels.length) {
+      postMessage({ notes, dur, bpm, threshold });
+      return;
     }
     status("Encoding Vorbis…");
     let enc = new Encoder(+m.rate, channels.length, m.quality, {});
