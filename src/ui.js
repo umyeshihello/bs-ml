@@ -104,7 +104,7 @@ for (const [title, items] of Object.entries(groups)) {
     );
 }
 const isFlow = model => model === "FlowMapper v2" || model === "FlowMapper";
-const worker = new Worker("worker.js?v=wrist1");
+const worker = new Worker("worker.js?v=bpm1");
 const flowOnly = new Set(['flowNps','style','parity','resets','takes','tp','tt','ear']);
 const legacyOnly = new Set(['threshold','gap','sigma','target','doubles','left','right','joint','strength','phases','temp','pos','hand','rl','vision','dots']);
 const { multiple, quantity } = form.elements;
@@ -130,12 +130,81 @@ let runNumber = 0;
 // One in-memory entry, shared by all models. Only successful encodes are cached.
 let audioCache = null, pendingAudio = null, nextAudioId = 0;
 form.addEventListener("reset", () => {
-  audioCache = null;
+  invalidateEstimate();
+  manualBpm = false;
+  tempoState(false);
+  preparation = audioCache = null;
   worker.postMessage({ resetAudio: true });
 });
 let ready = false,
   meta,
   art;
+const audioInput = $("#audio"), bpmField = form.elements.bpm;
+const bpmLabel = bpmField.closest("label").firstChild;
+let estimateId = 0, detecting = false, manualBpm = false, resumeGeneration;
+function invalidateEstimate() {
+  if (resumeGeneration) {
+    resumeGeneration(null);
+    resumeGeneration = null;
+    batch = null;
+    out.textContent = "";
+    busy(false);
+  }
+  return ++estimateId;
+}
+function tempoState(pending, label = "BPM (0 = auto)") {
+  detecting = pending;
+  bpmLabel.nodeValue = label;
+
+}
+function finishEstimate(id, bpm, error) {
+  if (id !== estimateId) return;
+  resumeGeneration?.({ bpm, error });
+  resumeGeneration = null;
+  if (error) {
+    tempoState(false);
+    out.textContent = error;
+    return;
+  }
+  bpmField.value = bpm;
+  tempoState(false, "BPM · estimated");
+}
+async function estimateTempo() {
+  const id = invalidateEstimate(), file = audioInput.files[0];
+  manualBpm = false;
+  bpmField.value = 0;
+  if (!file) return tempoState(false);
+  const {low, high, harmonics, rate, channels, gain} = form.elements;
+  if (![low, high, harmonics, gain].every(el => el.validity.valid) || low.valueAsNumber > high.valueAsNumber)
+    return finishEstimate(id, null, "Check auto BPM range, tempo multiples and gain.");
+  const tempoOptions = {low:low.valueAsNumber, high:high.valueAsNumber, harmonics:harmonics.valueAsNumber};
+  tempoState(true, "BPM · detecting…");
+  try {
+    const { audio } = await prepareAudio(file, {rate:rate.value, channels:channels.value, gain:gain.valueAsNumber});
+    if (id !== estimateId) return;
+    const mono = audio.mono.slice();
+    worker.postMessage({estimateId:id, tempoOptions, mono}, [mono.buffer]);
+  } catch (e) {
+    finishEstimate(id, null, e.message || "Could not detect BPM. Enter it manually.");
+  }
+}
+audioInput.addEventListener("change", () => {
+  preparation = null;
+  estimateTempo();
+});
+bpmField.addEventListener("input", () => {
+  // A late reply must never overwrite a tempo being typed.
+  invalidateEstimate();
+  manualBpm = true;
+  tempoState(false);
+});
+bpmField.addEventListener("change", () => {
+  if (bpmField.valueAsNumber === 0) estimateTempo();
+});
+for (const key of ["low", "high", "harmonics", "rate", "channels", "gain"])
+  form.elements[key].addEventListener("change", () => {
+    if (!manualBpm && audioInput.files.length) estimateTempo();
+  });
 function clear() {
   batch = null;
   list.close();
@@ -177,8 +246,12 @@ function fail(e) {
   out.textContent = message;
   if (ready) busy(false);
 }
-worker.onerror = fail;
+worker.onerror = e => {
+  if (detecting) finishEstimate(estimateId, null, e.message || "BPM detection failed.");
+  else fail(e);
+};
 worker.onmessage = ({ data: d }) => {
+  if (d.estimateId) return finishEstimate(d.estimateId, d.bpm, d.error);
   if (d.error) return fail(Error(d.error));
   if (d.ready) {
     ready = true;
@@ -351,6 +424,66 @@ async function cover(file) {
     await (await new Promise((r) => c.toBlob(r))).arrayBuffer(),
   );
 }
+async function convert(b, n, r, gain) {
+  let ctx = new OfflineAudioContext(n, Math.round(b.duration * r), r),
+    src = ctx.createBufferSource(),
+    gainNode = ctx.createGain();
+  gainNode.gain.value = gain;
+  src.buffer = b;
+  src.connect(gainNode).connect(ctx.destination);
+  src.start();
+  return ctx.startRendering();
+}
+async function decodeSong(raw, ch, rate, gain) {
+  let buf;
+  try {
+    buf = await new OfflineAudioContext(ch, 1, rate).decodeAudioData(
+      raw.slice(0),
+    );
+  } catch {
+    try {
+      let { channelData: a, sampleRate } = await decode(raw);
+      buf = new AudioBuffer({
+        length: a[0].length,
+        numberOfChannels: a.length,
+        sampleRate,
+      });
+      a.forEach((x, i) => buf.copyToChannel(x, i));
+    } catch {
+      throw Error("Could not decode this file. Try WAV or FLAC.");
+    }
+  }
+  if (buf.duration < 3) throw Error("Choose at least 3 seconds of audio.");
+  return convert(buf, ch, rate, 10 ** (gain / 20));
+}
+
+// Selection and generation can overlap. Share their decode but never transfer
+// the cached PCM itself. Only keep full-rate audio until the first export.
+let preparation;
+function prepareAudio(file, {rate, channels, gain}) {
+  const ch = channels === "Mono" ? 1 : 2;
+  const settings = JSON.stringify([+rate, ch, gain]);
+  if (preparation?.file === file && preparation.settings === settings)
+    return preparation.work;
+  const work = (async () => {
+    const raw = await file.arrayBuffer();
+    const source = crypto.subtle
+      ? new Uint8Array(await crypto.subtle.digest("SHA-256", raw)).join(":")
+      : file;
+    if (audioCache?.source === source && audioCache.settings === settings)
+      return { audio: audioCache };
+    const song = await decodeSong(raw, ch, +rate, gain);
+    const audio = {
+      id: ++nextAudioId, source, settings, dur: song.length / +rate,
+      mono: (await convert(song, 1, 16000, 1)).getChannelData(0).slice(),
+    };
+    return { audio, song };
+  })();
+  preparation = { file, settings, work };
+  work.catch(() => { if (preparation?.work === work) preparation = null; });
+  return work;
+}
+
 function sendAudio(m, audio, channels = []) {
   pendingAudio = audio;
   // Transferring the cached arrays themselves would detach them after one run.
@@ -363,6 +496,7 @@ function sendAudio(m, audio, channels = []) {
 }
 form.onsubmit = async (e) => {
   e.preventDefault();
+  if (!ready || go.disabled) return;
   clear();
   try {
     let file = $("#audio").files[0],
@@ -379,6 +513,15 @@ form.onsubmit = async (e) => {
       m.seed = batch.next();
     }
     busy(true);
+    // A change event can start detection between pointer-down and submit.
+    // Keep that first click and use the same result as the editable field.
+    if (detecting) {
+      out.textContent = "Detecting BPM…";
+      const result = await new Promise(resolve => { resumeGeneration = resolve; });
+      if (result === null) return;
+      if (result.error) throw Error(result.error);
+      m.bpm = result.bpm;
+    }
     if (batch && batch.total > 1) {
       stop.textContent = "Stop after this map";
       stop.hidden = stop.disabled = false;
@@ -387,60 +530,17 @@ form.onsubmit = async (e) => {
     m.title = m.title.trim() || file.name.replace(/\.[^.]+$/, "") || "Map";
     art = await cover(m.cover);
     delete m.cover;
-    let raw = await file.arrayBuffer(),
-      buf,
-      rate = +m.rate,
-      ch = m.channels === "Mono" ? 1 : 2;
-    // Never key by filename, size or mtime. On non-secure origins the browser's
-    // immutable File object still distinguishes a new selection from a rerun.
-    const source = crypto.subtle
-      ? new Uint8Array(await crypto.subtle.digest("SHA-256", raw)).join(":")
-      : file;
-    // Vorbis quality affects the export, not the PCM the model hears.
-    const settings = JSON.stringify([rate, ch, m.gain]);
-    if (audioCache?.source !== source || audioCache.settings !== settings)
-      audioCache = null;
+    const ch = m.channels === "Mono" ? 1 : 2;
+    let { audio, song } = await prepareAudio(file, m);
+    preparation = null;
     const flow = isFlow(m.model);
-    const reuseOgg = audioCache && audioCache.quality === m.quality;
-    if (reuseOgg && (!flow || audioCache.y24)) {
+    const reuseOgg = audio.ogg && audio.quality === m.quality;
+    if (reuseOgg && (!flow || audio.y24)) {
       out.textContent = "Reusing audio…";
-      return sendAudio(m, audioCache);
+      return sendAudio(m, audio);
     }
-    out.textContent = "Decoding…";
-    try {
-      buf = await new OfflineAudioContext(ch, 1, rate).decodeAudioData(
-        raw.slice(0),
-      );
-    } catch {
-      try {
-        let { channelData: a, sampleRate } = await decode(raw);
-        buf = new AudioBuffer({
-          length: a[0].length,
-          numberOfChannels: a.length,
-          sampleRate,
-        });
-        a.forEach((x, i) => buf.copyToChannel(x, i));
-      } catch {
-        throw Error("Could not decode this file. Try WAV or FLAC.");
-      }
-    }
-    if (buf.duration < 3) throw Error("Choose at least 3 seconds of audio.");
-    async function convert(b, n, r, gain) {
-      let ctx = new OfflineAudioContext(n, Math.round(b.duration * r), r),
-        src = ctx.createBufferSource(),
-        gainNode = ctx.createGain();
-      gainNode.gain.value = gain;
-      src.buffer = b;
-      src.connect(gainNode).connect(ctx.destination);
-      src.start();
-      return ctx.startRendering();
-    }
-    const song = await convert(buf, ch, rate, 10 ** (m.gain / 20));
-    // A first switch to FlowMapper needs 24 kHz analysis, not a new export.
-    const audio = audioCache || {
-      id: ++nextAudioId, source, settings, dur: song.length / rate,
-      mono: (await convert(song, 1, 16000, 1)).getChannelData(0).slice(),
-    };
+    // A quality change or a first switch to FlowMapper may need fresh PCM.
+    song ??= await decodeSong(await file.arrayBuffer(), ch, +m.rate, m.gain);
     if (flow && !audio.y24) audio.y24 = (await convert(song, 1, 24000, 1)).getChannelData(0).slice();
     const channels = reuseOgg ? [] : Array.from({ length: ch }, (_, i) =>
       song.getChannelData(i).slice(),

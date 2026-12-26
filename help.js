@@ -4,7 +4,7 @@ const explanations = {
   threshold:
     "Raise this to skip weaker hits and get fewer notes. Try 0.25 if 0.20 feels crowded. Ignored when Target NPS is above zero.",
   grid: "Off keeps the model’s timing. 1/4 snaps hits to quarter-beat steps (125 ms at 120 BPM). 1/3 and 1/6 give triplets. The strongest hit wins each slot, so coarse grids can lower NPS.",
-  bpm: "0 estimates tempo. Beat snap uses this BPM to space the grid. Enter the exact tempo to avoid drift. With snapping off, BPM only changes editor beat labels.",
+  bpm: "Selecting a song fills in its estimated BPM. Type the exact tempo to override it, or enter 0 to estimate again. With Beat snap off, BPM only changes editor beat labels.",
   low: "Lowest tempo the automatic detector considers. Raise it if a 180 BPM song keeps coming back as 90. Ignored with manual BPM.",
   high: "Highest tempo the automatic detector considers. Lower it to rule out double-time guesses. Ignored with manual BPM.",
   harmonics:

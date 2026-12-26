@@ -363,7 +363,17 @@ async function render(latent, events, beat, m) {
   return notes;
 }
 let lastAudioId;
-self.onmessage = async ({ data: { mono, channels, m, y24, dur, audioId, resetAudio } }) => {
+self.onmessage = async ({ data: { mono, channels, m, y24, dur, audioId, resetAudio, estimateId, tempoOptions } }) => {
+  // A tempo preview must not invalidate model state or start map generation.
+  if (estimateId) {
+    try {
+      if (!mono.some(x => Math.abs(x) > 1e-5)) throw Error("No audible signal.");
+      postMessage({ estimateId, bpm: tempo(features(mono), tempoOptions) });
+    } catch (e) {
+      postMessage({ estimateId, error: e.message || "Could not detect BPM. Enter it manually." });
+    }
+    return;
+  }
   if (resetAudio || !audioId || audioId !== lastAudioId) {
     for (const flow of flows.values()) flow.clearListening();
     lastAudioId = audioId;
